@@ -4,17 +4,17 @@ Starter code for information retrieval project work in the 02456 Deep Learning c
 
 ## Setup
 
-Requires Python 3.10+.
+Requires [Astral's uv](https://docs.astral.sh/uv/getting-started/installation/)
 
 ```bash
-pip install -r requirements.txt
+uv sync
 ```
 
 ## Usage
 
 ```bash
-python main.py            # Run TF-IDF on FIQA
-python main.py top_k=20   # Override a config value
+uv run main.py            # Run TF-IDF on FIQA
+uv run main.py top_k=20   # Override a config value
 ```
 
 This prints recall@k for the train, validation and test splits. Settings are managed with Hydra in `config/`.
