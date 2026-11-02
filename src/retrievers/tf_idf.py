@@ -18,6 +18,7 @@ class TFIDF(Retriever):
         """
         Remove unwanted charatcters from text and lowercase
         """
+        # We don't need to use explicit stopwords for TF IDF because by definition it will give a lower score for common words
         raise NotImplementedError()
         
     def GetQueryVocabulary(self, query: str) -> list[str]:
