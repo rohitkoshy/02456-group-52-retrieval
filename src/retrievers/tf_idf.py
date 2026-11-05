@@ -5,11 +5,12 @@ from scipy.sparse import lil_matrix
 from collections import Counter
 import re # For regex
 
-
 class TFIDF(Retriever):
     def __init__(self, documents: list[dict] = None, index_path: str = None) -> None:
         super(TFIDF, self).__init__(documents, index_path)
         self.corpus_vocabulary = self.GetCorpusVocabulary()
+        self.n_documents = len(self.index.GetDocuments())
+        self.n_terms = len(self.corpus_vocabulary)
         self.idf = self.GetInverseDocumentFrequencies()
 
         # Only run if we are in TFIDF class
@@ -24,13 +25,18 @@ class TFIDF(Retriever):
         # Lowercasing and splitting out words that only contain a-z, 0-9 and apostrophes (TODO: We might want to lemmatize in the future, based on results)
         return re.findall(r"[a-z0-9']+", text.lower())
 
+    def GetPreprocessedDocument(self, document: Document) -> list[str]:
+        """
+        Returns preprocessed list from a document.
+        """
+        return self.PreprocessText(document.GetText())
     
     def GetCorpusVocabulary(self) -> set[str]:
         """
         Returns all unique words in ALL documents.
         """
         # Use map function for more efficient processing
-        processed_texts = map(lambda doc: set(self.PreprocessText(doc.GetText())), self.index.GetDocuments())
+        processed_texts = map(lambda doc: set(self.GetPreprocessedDocument(doc)), self.index.GetDocuments())
         corpus_vocabulary = set().union(*processed_texts)
         return corpus_vocabulary
 
@@ -38,39 +44,41 @@ class TFIDF(Retriever):
         """
         Returns a dict with terms and counts of how many documents the term occurs in (counted once per document).
         """
-        raise NotImplementedError()
+
+        # Efficient approach would be to get the set of document vocabs and update the counter with unique word counts for every document
+        document_frequencies = Counter()
+        for document in self.index.GetDocuments():
+            document_frequencies.update(set(self.GetPreprocessedDocument(document)))
        
-    
     def GetInverseDocumentFrequencies(self) -> dict[str, float]:
         """
         Returns a dict with terms and their corresponding inverse document frequencies.
         """
         return {
             term: np.log(
-                len(self.index.GetDocuments()) / document_frequency
+                self.n_documents / document_frequency
             ) for term, document_frequency in self.GetDocumentFrequencies().items()
         }
-    
     
     def GetDocumentTermCounts(self, document: Document):
         """
         Returns a dict on the form {term: num_occurences} for an input Document.
         """
-        return Counter(self.PreprocessText(document.GetText))
+        return Counter(self.GetPreprocessedDocument(document))
 
     def GetDocumentsTFIDFVectors(self):
         """
         Returns a n_documents x n_terms matrix whose element (i, j) is the td-idf score of the j'th term in the i'th document.
         """
-        # Create a mapping from terms to indices
-        self.term_to_index = {term: idx for idx, term in enumerate(self.corpus_vocabulary)}
-
         # Initialize a sparse matrix
-        n_documents = len(self.index.GetDocuments())
-        n_terms = len(self.corpus_vocabulary)
-        tfidf_matrix = lil_matrix((n_documents, n_terms), dtype=np.float32)
+        tfidf_matrix = lil_matrix((self.n_documents, self.n_terms), dtype=np.float32)
 
-        # TODO: Add tf-idf code
+        for row_index, document in enumerate(self.index.GetDocuments()):
+            term_counts = self.GetDocumentTermCounts(document)
+
+            tfidf_matrix[row_index, :] = [
+                term_counts[term] * self.idf[term] for term in self.corpus_vocabulary
+            ]
         
         return tfidf_matrix.tocsr()   # Convert to CSR format for efficient row slicing
     
@@ -84,7 +92,7 @@ class TFIDF(Retriever):
             csr_matrix: A sparse vector representation of the query
         """
         # initializing empty matrix
-        query_vector = lil_matrix((len(queries), len(self.corpus_vocabulary)), dtype=np.float32)
+        query_vector = lil_matrix((len(queries), self.n_terms), dtype=np.float32)
 
         for row_index, query in enumerate(queries):
             query_elements = self.PreprocessText(query)
