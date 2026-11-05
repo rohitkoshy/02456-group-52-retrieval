@@ -2,6 +2,7 @@ from src.data_utils.document import Document
 from src.retrievers.base_retriever import Retriever
 import numpy as np
 from scipy.sparse import lil_matrix
+import re # For regex
 
 
 class TFIDF(Retriever):
@@ -16,22 +17,24 @@ class TFIDF(Retriever):
 
     def PreprocessText(self, text: str) -> list[str]:
         """
-        Remove unwanted charatcters from text and lowercase
+        Remove unwanted characters from text and lowercase
         """
         # We don't need to use explicit stopwords for TF IDF because by definition it will give a lower score for common words
-        raise NotImplementedError()
+        # Lowercasing and splitting out words that only contain a-z, 0-9 and apostrophes (TODO: We might want to lemmatize in the future, based on results)
+        return [re.findall(r"[a-z0-9']+", t.lower()) for t in text]
+
         
-    def GetQueryVocabulary(self, query: str) -> list[str]:
+    def GetQueryVocabulary(self, query: str) -> set[str]:
         """
         Returns all unique words in a query
         """
-        raise NotImplementedError()
+        return set(self.PreprocessText(query))
 
-    def GetDocumentVocabulary(self, document: Document) -> list[str]:
+    def GetDocumentVocabulary(self, document: Document) -> set[str]:
         """
         Returns all unique words in a document
         """
-        raise NotImplementedError()
+        return set(self.PreprocessText(document.GetText()))
     
     def GetCorpusVocabulary(self) -> set[str]:
         """
