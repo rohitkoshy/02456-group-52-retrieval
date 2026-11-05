@@ -21,7 +21,7 @@ class TFIDF(Retriever):
         """
         # We don't need to use explicit stopwords for TF IDF because by definition it will give a lower score for common words
         # Lowercasing and splitting out words that only contain a-z, 0-9 and apostrophes (TODO: We might want to lemmatize in the future, based on results)
-        return [re.findall(r"[a-z0-9']+", t.lower()) for t in text]
+        return re.findall(r"[a-z0-9']+", text.lower())
 
         
     def GetQueryVocabulary(self, query: str) -> set[str]:
