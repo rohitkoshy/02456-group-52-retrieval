@@ -2,6 +2,7 @@ from src.data_utils.document import Document
 from src.retrievers.base_retriever import Retriever
 import numpy as np
 from scipy.sparse import lil_matrix
+from collections import Counter
 import re # For regex
 
 
@@ -23,18 +24,6 @@ class TFIDF(Retriever):
         # Lowercasing and splitting out words that only contain a-z, 0-9 and apostrophes (TODO: We might want to lemmatize in the future, based on results)
         return re.findall(r"[a-z0-9']+", text.lower())
 
-        
-    def GetQueryVocabulary(self, query: str) -> set[str]:
-        """
-        Returns all unique words in a query
-        """
-        return set(self.PreprocessText(query))
-
-    def GetDocumentVocabulary(self, document: Document) -> set[str]:
-        """
-        Returns all unique words in a document
-        """
-        return set(self.PreprocessText(document.GetText()))
     
     def GetCorpusVocabulary(self) -> set[str]:
         """
@@ -56,14 +45,18 @@ class TFIDF(Retriever):
         """
         Returns a dict with terms and their corresponding inverse document frequencies.
         """
-        raise NotImplementedError()
+        return {
+            term: np.log(
+                len(self.index.GetDocuments()) / document_frequency
+            ) for term, document_frequency in self.GetDocumentFrequencies().items()
+        }
     
     
     def GetDocumentTermCounts(self, document: Document):
         """
         Returns a dict on the form {term: num_occurences} for an input Document.
         """
-        raise NotImplementedError()
+        return Counter(self.PreprocessText(document.GetText))
 
     def GetDocumentsTFIDFVectors(self):
         """
@@ -82,7 +75,7 @@ class TFIDF(Retriever):
         return tfidf_matrix.tocsr()   # Convert to CSR format for efficient row slicing
     
     def QueryToVector(self, queries: list[str]):
-        """ Converts a query or batch of queries into a sparse vector matching the vocab size with counts of how many times the term occurs.
+        """ Converts a batch of queries into a sparse vector matching the vocab size with counts of how many times the term occurs.
         
         Args:
             query (str): The query to convert
@@ -90,9 +83,15 @@ class TFIDF(Retriever):
         Returns:
             csr_matrix: A sparse vector representation of the query
         """
+        # initializing empty matrix
         query_vector = lil_matrix((len(queries), len(self.corpus_vocabulary)), dtype=np.float32)
 
-        # TODO: add code
+        for row_index, query in enumerate(queries):
+            query_elements = self.PreprocessText(query)
+            query_element_counts = Counter(query_elements) # Precomputed counts per step
+            query_vector[row_index, :] = [
+                query_element_counts[word] for word in self.corpus_vocabulary
+            ]   
 
         return query_vector.tocsr()
 
