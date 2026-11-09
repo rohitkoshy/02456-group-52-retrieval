@@ -49,6 +49,8 @@ class TFIDF(Retriever):
         document_frequencies = Counter()
         for document in self.index.GetDocuments():
             document_frequencies.update(set(self.GetPreprocessedDocument(document)))
+
+        return document_frequencies
        
     def GetInverseDocumentFrequencies(self) -> dict[str, float]:
         """
