@@ -17,19 +17,42 @@ def main(cfg):
                         for idx in range(corpus.train.num_rows)
                     ]
 
-    val_queries =   [Query(corpus.val['question'][idx], 
-                         id=corpus.val['query_id'][idx], 
-                         relevant_document_ids=corpus.relevant_ids[corpus.val['query_id'][idx]]
-                           ) 
-                        for idx in range(corpus.val.num_rows)
+    val_queries =   [Query(corpus.val['question'][idx],
+                    id=corpus.val['query_id'][idx],
+                    relevant_document_ids=corpus.relevant_ids[corpus.val['query_id'][idx]]
+                    )
+                    for idx in range(corpus.val.num_rows)
+                ]
+
+    if(corpus.test):
+        train_queries = [Query(corpus.train['question'][idx],
+                           id=corpus.train['query_id'][idx],
+                           relevant_document_ids=corpus.relevant_ids[corpus.train['query_id'][idx]]
+                           )
+                        for idx in range(corpus.train.num_rows)
                     ]
-    
-    test_queries =  [Query(corpus.test['question'][idx], 
-                           id=corpus.test['query_id'][idx], 
-                           relevant_document_ids=corpus.relevant_ids[corpus.test['query_id'][idx]]
-                           ) 
+        test_queries =  [Query(corpus.test['question'][idx],
+                            id=corpus.test['query_id'][idx],
+                            relevant_document_ids=corpus.relevant_ids[corpus.test['query_id'][idx]]
+                            )
                         for idx in range(corpus.test.num_rows)
                     ]
+    else:
+        squad_split = 0.8 # 80-20 split on train to get test from it
+        train_queries = [Query(corpus.train['question'][idx],
+                           id=corpus.train['query_id'][idx],
+                           relevant_document_ids=corpus.relevant_ids[corpus.train['query_id'][idx]]
+                           )
+                        for idx in range(int(corpus.train.num_rows * squad_split))
+                    ]
+        test_queries =  [Query(corpus.train['question'][idx],
+                            id=corpus.train['query_id'][idx],
+                            relevant_document_ids=corpus.relevant_ids[corpus.train['query_id'][idx]]
+                            )
+                        for idx in range(int(corpus.train.num_rows * squad_split), corpus.train.num_rows)
+                    ]
+
+
     
     ### Initialize TF-IDF class
     tf_idf = TFIDF(documents=corpus.all_documents)
