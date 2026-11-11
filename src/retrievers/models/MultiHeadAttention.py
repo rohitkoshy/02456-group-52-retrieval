@@ -6,20 +6,27 @@ from math import sqrt
 class MultiHeadedAttention(nn.Module):
     """A Multi-head attention layer."""
     def __init__(self, num_of_inputs, n_heads, emb_dim, feed_forward_dim, dropout=0.1):
-        #TODO: add Initial_weight_values=list[] later
+        super().__init__()
         self.n_heads = n_heads
         self.emb_dim = emb_dim
         self.feed_forward_dim = feed_forward_dim
+
         #we need to store weight matrices 
-        self.Q_W = torch.Tensor(emb_dim//n_heads, num_of_inputs, n_heads)
-        self.K_W = torch.Tensor(emb_dim//n_heads, num_of_inputs, n_heads)
-        self.V_W = torch.Tensor(emb_dim//n_heads, num_of_inputs, n_heads)
-        self.C_W = torch.Tensor(emb_dim//n_heads, num_of_inputs, n_heads)       #final linear transformation weights - for concatonation
+        #Weights need to be stored as nn.Lienar - otherwise training wouldn't work
+        #also, we can simply stack them together form the start - no need to divide it into D/H x D and then by number_of_heads
+        self.W_q = nn.Linear(emb_dim, emb_dim)
+        self.W_k = nn.Linear(emb_dim, emb_dim)
+        self.W_v = nn.Linear(emb_dim, emb_dim)
+        self.W_c = nn.Linear(emb_dim, emb_dim)      #final linear transformation weights - for concatonation
         self.head_outputs = torch.Tensor(emb_dim//n_heads, num_of_inputs, n_heads)      #final output
         self.scaling_factor = sqrt(emb_dim)
         #sizes follow the book example, fig. 12.6
 
+        self.dropout = nn.Dropout(dropout)
+
     def forward(self, input, mask=None):
+        N, D = input.shape
+
         def Attention(V, Q, K):
             softmax_class = nn.Softmax(dim=2)
             return torch.mm(V,softmax_class(torch.mm(torch.transpose(K,0,1), Q))//self.scaling_factor)
