@@ -5,12 +5,14 @@ from math import sqrt
 from src.retrievers.models.MultiHeadAttention import MultiHeadedAttention 
 
 class TransformerEncoder(nn.Module):
-    def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int):
+    def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int, learned_scale, offset):
         self.n_layers = n_layers
         self.n_heads = n_heads
         self.emb_dim =    emb_dim
         self.hidden_dim = hidden_dim
         self.feed_forward_dim = feed_forward_dim
+        self.learned_scale = learned_scale
+        self.offset = offset
         self.setup_model()
 
     def setup_model(self):
@@ -18,7 +20,18 @@ class TransformerEncoder(nn.Module):
         Instantiate the model.
         """
         self.model = None
-        raise NotImplementedError()
+        self.multiHeadModel = MultiHeadedAttention(self.n_heads, self.emb_dim, self.feed_forward_dim)
+        self.MLP = nn.Sequential(
+            nn.Linear(self.emb_dim, self.feed_forward_dim),   
+            nn.ReLU(),                              
+            nn.Linear(self.feed_forward_dim, self.emb_dim),   
+        )
+
+    def layer_norm(X, learned_scale, offset, eps=1e-5):
+        # we assume dimensions X: (D, N), gamma and delta: (D,)
+        m = X.mean(dim=0, keepdim=True)                          
+        s = X.var(dim=0, keepdim=True, unbiased=False).sqrt()     
+        return learned_scale[:, None] * (X - m) / (s + eps) + offset[:, None]
 
     def pool(self, x):
         """
@@ -44,7 +57,8 @@ class TransformerEncoder(nn.Module):
         # xn ← xn + mlp[xn] ∀ n ∈ {1, . . . , N}
         # X ← LayerNorm[X],
 
-        x = MultiHeadedAttention(x, self.n_heads, self.emb_dim, self.feed_forward_dim)
-
-        
-        raise NotImplementedError()
+        self.multiHeadModel.forward(x)
+        self.layer_norm(x, self.learned_scale, self.offset)
+        self.MLP(x)
+        self.layer_norm(x, self.learned_scale, self.offset)
+        return(x)
