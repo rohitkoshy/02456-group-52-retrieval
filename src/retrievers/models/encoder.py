@@ -2,6 +2,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from math import sqrt
+from src.retrievers.models.MultiHeadAttention import MultiHeadedAttention 
 
 class TransformerEncoder(nn.Module):
     def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int):
@@ -37,4 +38,13 @@ class TransformerEncoder(nn.Module):
         """
         Run a forward pass on the model
         """
+
+        # X ← X + MhSa[X]
+        # X ← LayerNorm[X]
+        # xn ← xn + mlp[xn] ∀ n ∈ {1, . . . , N}
+        # X ← LayerNorm[X],
+
+        x = MultiHeadedAttention(x, self.n_heads, self.emb_dim, self.feed_forward_dim)
+
+        
         raise NotImplementedError()
