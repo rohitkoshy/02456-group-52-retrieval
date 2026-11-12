@@ -6,14 +6,12 @@ from src.retrievers.models.MultiHeadAttention import MultiHeadedAttention
 from src.retrievers.models.LayerNorm import LayerNorm
 
 class TransformerEncoder(nn.Module):
-    def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int, learned_scale, offset):
+    def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int):
         self.n_layers = n_layers
         self.n_heads = n_heads
         self.emb_dim =    emb_dim
         self.hidden_dim = hidden_dim
         self.feed_forward_dim = feed_forward_dim
-        self.learned_scale = learned_scale
-        self.offset = offset
         self.setup_model()
 
     def setup_model(self):
@@ -51,10 +49,10 @@ class TransformerEncoder(nn.Module):
         # X ← X + MhSa[X]
         # X ← LayerNorm[X]
         # xn ← xn + mlp[xn] ∀ n ∈ {1, . . . , N}
-        # X ← LayerNorm[X],
+        # X ← LayerNorm[X]
 
         self.multiHeadModel.forward(x)
-        self.layerNormModel(x)
+        self.layerNormModel.forward(x)
         self.MLP(x)
-        self.layerNormModel(x)
+        self.layerNormModel.forward(x)
         return(x)

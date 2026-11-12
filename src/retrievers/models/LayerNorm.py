@@ -13,8 +13,8 @@ class LayerNorm(nn.Module):
         self.delta = nn.Parameter(torch.zeros(emb_dim))  # learned offset
         self.eps = eps
 
-        def forward(self, input):  
-            # the function assumes the input of size (N, D)
-            m = input.mean(dim=1, keepdim=True)                         
-            s = input.var(dim=1, keepdim=True, unbiased=False).sqrt() 
-            return self.gamma * (input - m) / (s + self.eps) + self.delta
+    def forward(self, input):  
+        # the function assumes the input of size (N, D)
+        m = input.mean(dim=1, keepdim=True)                         
+        s = input.var(dim=1, keepdim=True, unbiased=False).sqrt() 
+        return self.gamma * (input - m) / (s + self.eps) + self.delta
