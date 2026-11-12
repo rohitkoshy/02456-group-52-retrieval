@@ -9,7 +9,7 @@ class TransformerEncoder(nn.Module):
     def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int):
         self.n_layers = n_layers
         self.n_heads = n_heads
-        self.emb_dim =    emb_dim
+        self.emb_dim = emb_dim
         self.hidden_dim = hidden_dim
         self.feed_forward_dim = feed_forward_dim
         self.setup_model()
@@ -20,7 +20,8 @@ class TransformerEncoder(nn.Module):
         """
         self.model = None
         self.multiHeadModel = MultiHeadedAttention(self.n_heads, self.emb_dim, self.feed_forward_dim)
-        self.layerNormModel = LayerNorm(self.emb_dim)
+        self.layerNormModel1 = LayerNorm(self.emb_dim)
+        self.layerNormModel2 = LayerNorm(self.emb_dim)
         self.MLP = nn.Sequential(
             nn.Linear(self.emb_dim, self.feed_forward_dim),   
             nn.ReLU(),                              
@@ -44,6 +45,9 @@ class TransformerEncoder(nn.Module):
     def forward(self, x: torch.tensor) -> torch.tensor:
         """
         Run a forward pass on the model
+        Input must be of size (number of inputs, embedding dimension)
+
+        Returns encoded version of inputs
         """
 
         # X ← X + MhSa[X]
@@ -51,8 +55,11 @@ class TransformerEncoder(nn.Module):
         # xn ← xn + mlp[xn] ∀ n ∈ {1, . . . , N}
         # X ← LayerNorm[X]
 
-        self.multiHeadModel.forward(x)
-        self.layerNormModel.forward(x)
-        self.MLP(x)
-        self.layerNormModel.forward(x)
+        x = x + self.multiHeadModel.forward(x)
+        x = self.layerNormModel1.forward(x)
+        # x is of size (N, D)
+        # The way nn.Linear works is that it treats first dimension as a number of samples, and the other as inputs
+        # Hence, the parallelismy is already accounted for
+        x = x + self.MLP(x)
+        x = self.layerNormModel2.forward(x)
         return(x)

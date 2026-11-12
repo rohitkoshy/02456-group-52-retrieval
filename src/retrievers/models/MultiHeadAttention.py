@@ -78,7 +78,7 @@ class MultiHeadedAttention(nn.Module):
         torch.cat((head_outputs.transpose(1,2)), 0)
 
         #4) Multiply by the final linear transformation weights
-        # ( (D, D) @ (D, N)  ) -> (D, N)
+        # ( (D, D) @ (D, N)  ) -> (D, N) -> transpose -> (N, D)
         # A bias was changed from (D) to (D,1)
-        head_outputs = (self.W_c.weight @ head_outputs) + self.W_c.bias[:, None] 
+        head_outputs = ((self.W_c.weight @ head_outputs) + self.W_c.bias[:, None]).transpose(0,1) 
         return head_outputs

@@ -17,4 +17,5 @@ class LayerNorm(nn.Module):
         # the function assumes the input of size (N, D)
         m = input.mean(dim=1, keepdim=True)                         
         s = input.var(dim=1, keepdim=True, unbiased=False).sqrt() 
+        #return (N, D)
         return self.gamma * (input - m) / (s + self.eps) + self.delta
