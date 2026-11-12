@@ -27,7 +27,9 @@ class MultiHeadedAttention(nn.Module):
         self.dropout = nn.Dropout(dropout)
 
     def forward(self, input, mask=None):
-        N, D = input.shape
+        '''
+        Input should be of shape (N, D)
+        '''
 
         def Attention(V, Q, K, mask=None):
             '''
