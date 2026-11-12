@@ -9,7 +9,9 @@ class DPR:
         # n_heads, n_layers, emb_in, hidden_dim, feed_forward_dim
         query_encoder = TransformerEncoder(...)
         document_encoder = TransformerEncoder(...)
-        
+
+        # Loads weights if given in a file - I think?
+        # CFG should be obtained from main, it is part oif the yaml file that defines inputs
         query_weights_path = self.cfg.model.get('query_encoder_weights_path', None)
         if self.cfg.model.get('query_encoder_weights_path', None):
             query_encoder.load_state_dict(query_weights_path)
