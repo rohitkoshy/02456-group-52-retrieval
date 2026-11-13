@@ -15,4 +15,15 @@ class DPRLoss(nn.Module):
 
         Returns: A 1d torch tensor 
         """
-        raise NotImplementedError()
+
+        scores = queries @ documents.T
+        # Since our cross entropy would do the probability of current q-d with all q-d in a batch, we would need
+        # labels of all queries-ducments in a batch
+        #adidtionaly, device is used to make it also work on gpu
+        labels = torch.arange(queries.size(0), device=queries.device)
+
+        #outputs how many times a model picked its own document for a query (in a batch)
+        correctly_chosen_documents = (scores.argmax(dim=1) == labels).sum().item() 
+        cross_entropy_result = nn.functional.cross_entropy(scores, labels) 
+
+        return cross_entropy_result, correctly_chosen_documents

@@ -62,4 +62,6 @@ class TransformerEncoder(nn.Module):
         # Hence, the parallelismy is already accounted for
         x = x + self.MLP(x)
         x = self.layerNormModel2.forward(x)
+
+        # returns size of (N, D) or (B, N, D)
         return(x)
