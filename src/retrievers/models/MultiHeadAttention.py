@@ -28,15 +28,17 @@ class MultiHeadedAttention(nn.Module):
 
     def forward(self, input, mask=None):
         '''
-        Input should be of shape (N, D)
+        Input would be of shape (B, N, D) -> (batch, inputs (tokens) per 1 sentence in a batch, dimension)
+        Originally, it only supported input of shape (N, D)
         '''
 
         def Attention(V, Q, K, mask=None):
             '''
             Performs attention mechanism (eq. 12.11 book) simoltenously on all heads
             '''
-            softmax_class = nn.Softmax(dim=2)
-            matrix_mult = Q @ K.transpose(1, 2)/self.scaling_factor
+            softmax_class = nn.Softmax(dim=-1)
+            #Batch update: transpose directly knows to affect N and D/H dimensions from (B, H, N, D/H)       
+            matrix_mult = Q @ K.transpose(-2, -1)/self.scaling_factor
             if mask is not None:
                 matrix_mult = mask + matrix_mult
             result = softmax_class(matrix_mult)
@@ -46,10 +48,17 @@ class MultiHeadedAttention(nn.Module):
             # Important! We do softmax_result @ V and not V @ softmax_result @ V like in the book, because we
             # started with assumption that input is of size (N, D), and it cascaded here ->
             # softmax_result is (N, N) and V is (H, N, D/H)
+
+            # Batch update: softmax_result is (B, N, N) and V is (B, H, N, D/H)
             return result @ V
 
         def split_heads(t):  
             '''
+            Batch update:
+            Function that takes as input matrix of size (B, N, D) 
+            and transforms it into matrix of size (B, H, N, D/H 
+
+            Originally:
             Function that takes as input matrix of size (N, D) 
             and transforms it into matrix of size (H, N, D/H)
             '''
@@ -57,30 +66,44 @@ class MultiHeadedAttention(nn.Module):
             for h in range(self.n_heads):
                 start = h * self.head_query_dimension
                 end = start + self.head_query_dimension
-                heads.append(t[:, start:end])
-            return torch.stack(heads, dim=0)
+                heads.append(t[:,:, start:end])
+            return torch.stack(heads, dim=1)
 
         #1) Doing the linear projection - essentially creating our Q, K and V matrices
+        # Batch update: Should support (B, N, D) multiplication
         Q_all = input @ self.W_q.weight.T + self.W_q.bias 
         K_all = input @ self.W_k.weight.T + self.W_k.bias
         V_all = input @ self.W_v.weight.T + self.W_v.bias 
 
         # Cut each into H heads of size D/H
-        Q = split_heads(Q_all)  # (H, N, D/H)
+        # Batch update result: (B, H, N, D/H) . In normal acase (all inputs at once), we would have (H, N, D/H)
+        Q = split_heads(Q_all)
         K = split_heads(K_all)
         V = split_heads(V_all)
 
         #2) Apply attention mechanism - simoltenously on all of the heads
+        # Batch update: and simoltenously on all batches
         # Head outputs is of size (H, N, D/H)
+        #Batch update: Head outputs is of size (B, H, N, D/H)
         head_outputs = Attention(V, Q, K, mask)
 
         #3) Concatonate the results
+        #Originally:
         #We change a set of Self attention sub results of size (H, N, D/H) into 
         #A concatonated result of size (D , N)
-        torch.cat((head_outputs.transpose(1,2)), 0)
+        #Batch update:
+        #We change a set of Self attention sub results of size (B, H, N, D/H) into 
+        #A concatonated result of size (B, D , N)
+        #For that to work, we split the tensor into a list of tensors alongside head dimension,a dn the concatonate it
+        head_outputs = torch.cat(torch.unbind(head_outputs.transpose(-2, -1), dim=1), dim=1)
 
-        #4) Multiply by the final linear transformation weights
+        #4) Original: Multiply by the final linear transformation weights
         # ( (D, D) @ (D, N)  ) -> (D, N) -> transpose -> (N, D)
         # A bias was changed from (D) to (D,1)
-        head_outputs = ((self.W_c.weight @ head_outputs) + self.W_c.bias[:, None]).transpose(0,1) 
+
+        #Batch update: Multiply by the final linear transformation weights
+        # ( (D, D) @ (B, D, N)  ) -> (B, D, N) -> transpose over D and N -> (B, N, D)
+        # A bias was changed from (D) to (1, D,1)
+        # And weights were changed from (D,D) to (1,D,D)
+        head_outputs = ((self.W_c.weight[None, :] @ head_outputs) + self.W_c.bias[None, :, None]).transpose(1,2) 
         return head_outputs
