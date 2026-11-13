@@ -57,8 +57,8 @@ class TransformerEncoder(nn.Module):
 
         x = x + self.multiHeadModel.forward(x)
         x = self.layerNormModel1.forward(x)
-        # x is of size (N, D)
-        # The way nn.Linear works is that it treats first dimension as a number of samples, and the other as inputs
+        # x is of size (B, N, D)
+        # The way nn.Linear works is that it treats first dimension as a number of samples, and others as inputs
         # Hence, the parallelismy is already accounted for
         x = x + self.MLP(x)
         x = self.layerNormModel2.forward(x)

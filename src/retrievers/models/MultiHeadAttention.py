@@ -56,7 +56,7 @@ class MultiHeadedAttention(nn.Module):
             '''
             Batch update:
             Function that takes as input matrix of size (B, N, D) 
-            and transforms it into matrix of size (B, H, N, D/H 
+            and transforms it into matrix of size (B, H, N, D/H) 
 
             Originally:
             Function that takes as input matrix of size (N, D) 
@@ -66,8 +66,8 @@ class MultiHeadedAttention(nn.Module):
             for h in range(self.n_heads):
                 start = h * self.head_query_dimension
                 end = start + self.head_query_dimension
-                heads.append(t[:,:, start:end])
-            return torch.stack(heads, dim=1)
+                heads.append(t[..., start:end])
+            return torch.stack(heads, dim=-3)
 
         #1) Doing the linear projection - essentially creating our Q, K and V matrices
         # Batch update: Should support (B, N, D) multiplication
@@ -95,7 +95,7 @@ class MultiHeadedAttention(nn.Module):
         #We change a set of Self attention sub results of size (B, H, N, D/H) into 
         #A concatonated result of size (B, D , N)
         #For that to work, we split the tensor into a list of tensors alongside head dimension,a dn the concatonate it
-        head_outputs = torch.cat(torch.unbind(head_outputs.transpose(-2, -1), dim=1), dim=1)
+        head_outputs = torch.cat(torch.unbind(head_outputs.transpose(-2, -1), dim=-3), dim=-2)
 
         #4) Original: Multiply by the final linear transformation weights
         # ( (D, D) @ (D, N)  ) -> (D, N) -> transpose -> (N, D)
@@ -105,5 +105,5 @@ class MultiHeadedAttention(nn.Module):
         # ( (D, D) @ (B, D, N)  ) -> (B, D, N) -> transpose over D and N -> (B, N, D)
         # A bias was changed from (D) to (1, D,1)
         # And weights were changed from (D,D) to (1,D,D)
-        head_outputs = ((self.W_c.weight[None, :] @ head_outputs) + self.W_c.bias[None, :, None]).transpose(1,2) 
+        head_outputs = ((self.W_c.weight @ head_outputs) + self.W_c.bias[:, None]).transpose(-2,-1) 
         return head_outputs

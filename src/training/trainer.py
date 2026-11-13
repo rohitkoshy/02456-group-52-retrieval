@@ -34,9 +34,10 @@ class Trainer:
         training_loader = torch.utils.data.DataLoader(training_set, batch_size=batch_size, shuffle=True, num_workers=num_workers)
         validation_loader = torch.utils.data.DataLoader(validation_set, batch_size=batch_size, shuffle=False, num_workers=num_workers)
 
+        combined_parameters = list(query_encoder.parameters()) + list(document_encoder.parameters())
+        optimizer = torch.optim.SGD(combined_parameters, lr=0.01)
 
 
-        
 
 
         raise NotImplementedError()
