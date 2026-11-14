@@ -37,6 +37,6 @@ class TokenEmbedding(nn.Module):
 
         # The embeddings of padding tokens are set to 0
         if self.padding_idx is not None:
-            X = X * (token_ids != self.padding_idx).unsqueeze(-1)
+            X = T * (token_ids != self.padding_idx).unsqueeze(-1)
 
         return X

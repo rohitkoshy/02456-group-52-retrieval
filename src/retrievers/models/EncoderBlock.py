@@ -6,12 +6,12 @@ from src.retrievers.models.MultiHeadAttention import MultiHeadedAttention
 from src.retrievers.models.LayerNorm import LayerNorm
 
 class EncoderBlock(nn.Module):
-    def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int):
-        self.n_layers = n_layers
+    def __init__(self, n_heads: int, emb_dim: int, feed_forward_dim: int, dropout: float = 0.1):
+        super().__init__() 
         self.n_heads = n_heads
         self.emb_dim = emb_dim
-        self.hidden_dim = hidden_dim
         self.feed_forward_dim = feed_forward_dim
+        self.dropout = dropout
         self.setup_model()
 
     def setup_model(self):
@@ -19,7 +19,7 @@ class EncoderBlock(nn.Module):
         Instantiate the model.
         """
         self.model = None
-        self.multiHeadModel = MultiHeadedAttention(self.n_heads, self.emb_dim, self.feed_forward_dim)
+        self.multiHeadModel = MultiHeadedAttention(self.n_heads, self.emb_dim, self.feed_forward_dim, self.dropout)
         self.layerNormModel1 = LayerNorm(self.emb_dim)
         self.layerNormModel2 = LayerNorm(self.emb_dim)
         self.MLP = nn.Sequential(

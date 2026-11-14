@@ -21,7 +21,7 @@ class TransformerEncoder(nn.Module):
         Given a batch_size x sequence_length x emb_dim tensor, pool the input along the sequence_length dimension 
         Returns: A pooled vector of shape batch_size x emb_dim
         """
-        if self.cfg.model.pooling_type == 'cls':
+        if self.pooling_type == 'cls':
             #CLS (Classify token) - a special token used in NLP and Ml podels.
             #It is a single token thta represents the entier input sequence or sentence
             #and is placed at the beginnign of the input
@@ -32,16 +32,16 @@ class TransformerEncoder(nn.Module):
             #We simply return an output vector at position 0 for each sentence
             return x[:, 0, :]
         
-        elif self.cfg.model.pooling_type == 'max':
+        elif self.pooling_type == 'max':
             # Transforms the sentence into a single token,
             # by taking the max value from the embedding dimensions of each token
             return x.max(dim=1).values
         
-        elif self.cfg.model.pooling_type == 'mean':
+        elif self.pooling_type == 'mean':
             # Transforms the sentence into a single token, by averaging the embeddign dimension of each token
             return x.mean(dim=1)
 
-    def forward(self, x: torch.tensor) -> torch.tensor:
+    def forward(self, token_ids: torch.tensor, mask=None) -> torch.tensor:
         """
         Inputs are token ids
 
@@ -51,6 +51,13 @@ class TransformerEncoder(nn.Module):
         Returns a matrix of size (B, D)
         """
 
-        #TODO: Implement
+        x = self.tok_emb.forward(token_ids)
+        x = self.pos_enc.forward(x)
+
+        for block in self.blocks:
+            x = block.forward(x)
+
+        x = self.pool(x)
         
+
         return(x)
