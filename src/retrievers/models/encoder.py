@@ -2,31 +2,19 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from math import sqrt
-from src.retrievers.models.MultiHeadAttention import MultiHeadedAttention 
-from src.retrievers.models.LayerNorm import LayerNorm
+from src.retrievers.models.Embedding import TokenEmbedding 
+from src.retrievers.models.PositionalEncoding import PositionalEncoding
+from src.retrievers.models.EncoderBlock import EncoderBlock
 
 class TransformerEncoder(nn.Module):
-    def __init__(self, n_layers: int, n_heads: int, emb_dim: int, hidden_dim: int, feed_forward_dim: int):
-        self.n_layers = n_layers
-        self.n_heads = n_heads
-        self.emb_dim = emb_dim
-        self.hidden_dim = hidden_dim
-        self.feed_forward_dim = feed_forward_dim
-        self.setup_model()
-
-    def setup_model(self):
-        """
-        Instantiate the model.
-        """
-        self.model = None
-        self.multiHeadModel = MultiHeadedAttention(self.n_heads, self.emb_dim, self.feed_forward_dim)
-        self.layerNormModel1 = LayerNorm(self.emb_dim)
-        self.layerNormModel2 = LayerNorm(self.emb_dim)
-        self.MLP = nn.Sequential(
-            nn.Linear(self.emb_dim, self.feed_forward_dim),   
-            nn.ReLU(),                              
-            nn.Linear(self.feed_forward_dim, self.emb_dim),   
-        )
+    def __init__(self, vocab_size, max_seq_len, n_layers, n_heads, emb_dim, 
+                 feed_forward_dim, pooling_type='cls', dropout=0.1, padding_idx=0):
+        super().__init__()
+        self.pooling_type = pooling_type
+        self.tok_emb = TokenEmbedding(vocab_size, emb_dim, padding_idx)
+        self.pos_enc = PositionalEncoding(emb_dim, max_seq_len)
+        self.blocks = nn.ModuleList([EncoderBlock(n_heads, emb_dim, feed_forward_dim, dropout)
+                                     for _ in range(n_layers)])
 
     def pool(self, x):
         """
@@ -34,34 +22,35 @@ class TransformerEncoder(nn.Module):
         Returns: A pooled vector of shape batch_size x emb_dim
         """
         if self.cfg.model.pooling_type == 'cls':
-            raise NotImplementedError()
+            #CLS (Classify token) - a special token used in NLP and Ml podels.
+            #It is a single token thta represents the entier input sequence or sentence
+            #and is placed at the beginnign of the input
+
+            #Here, I supose, we replace each sentence (N,D) with CLS, so the result is (1,D)
+            #Over the batch, we get (B,D)
+
+            #We simply return an output vector at position 0 for each sentence
+            return x[:, 0, :]
         
         elif self.cfg.model.pooling_type == 'max':
-            raise NotImplementedError()
+            # Transforms the sentence into a single token,
+            # by taking the max value from the embedding dimensions of each token
+            return x.max(dim=1).values
         
         elif self.cfg.model.pooling_type == 'mean':
-            raise NotImplementedError()
+            # Transforms the sentence into a single token, by averaging the embeddign dimension of each token
+            return x.mean(dim=1)
 
     def forward(self, x: torch.tensor) -> torch.tensor:
         """
-        Run a forward pass on the model
-        Input must be of size (number of inputs, embedding dimension)
+        Inputs are token ids
 
-        Returns encoded version of inputs
+        Runs:
+        Token IDs -> Token embedding -> Positional embedding -> [Encoder blocks] x n_layers -> Pooling
+
+        Returns a matrix of size (B, D)
         """
 
-        # X ← X + MhSa[X]
-        # X ← LayerNorm[X]
-        # xn ← xn + mlp[xn] ∀ n ∈ {1, . . . , N}
-        # X ← LayerNorm[X]
-
-        x = x + self.multiHeadModel.forward(x)
-        x = self.layerNormModel1.forward(x)
-        # x is of size (B, N, D)
-        # The way nn.Linear works is that it treats first dimension as a number of samples, and others as inputs
-        # Hence, the parallelismy is already accounted for
-        x = x + self.MLP(x)
-        x = self.layerNormModel2.forward(x)
-
-        # returns size of (N, D) or (B, N, D)
+        #TODO: Implement
+        
         return(x)

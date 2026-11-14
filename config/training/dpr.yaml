@@ -1,0 +1,6 @@
+epochs: 10
+batch_size: 32
+lr: 0.01
+num_workers: 2
+save_dir: outputs/dpr/
+version: 1

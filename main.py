@@ -4,6 +4,8 @@ from src.retrievers.tf_idf import TFIDF
 from src.data_utils.query import Query
 from src.retrievers.utils import retrieveQueryAndGetRelevancies
 from src.evaluation.metrics import Evaluate
+from src.retrievers.dpr import DPR
+from src.training.trainer import Trainer
 
 @hydra.main(config_path='config', config_name='fiqa_experiment.yaml', version_base=None)
 def main(cfg):
@@ -33,6 +35,12 @@ def main(cfg):
     
     ### Initialize TF-IDF class
     tf_idf = TFIDF(documents=corpus.all_documents)
+    dpr = DPR(cfg)
+    trainer = Trainer()
+    t = cfg.training
+    trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
+                epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
+                save_path=t.save_dir, version=t.version)
     
     ### Retrieve top-k relevant queries
     tfidf_train_relevancies = retrieveQueryAndGetRelevancies(tf_idf, train_queries, k=cfg.top_k)

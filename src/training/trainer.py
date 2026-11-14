@@ -1,3 +1,4 @@
+import os
 import torch
 import torch.nn as nn
 from src.training.loss import DPRLoss
@@ -6,7 +7,7 @@ class Trainer:
     def __init__(self):
         self.criterion = DPRLoss()
 
-    def train(query_encoder: nn.Module, document_encoder: nn.Module, training_set, validation_set, epochs, batch_size=4, num_workers=2, save_path='outputs/dpr/', version=1, best_vloss = 1000000.):
+    def train(self, query_encoder: nn.Module, document_encoder: nn.Module, training_set, validation_set, epochs, batch_size=4, num_workers=2, save_path='outputs/dpr/', version=1, best_vloss = 1000000.):
 
         #The basic idea (one epoch run):
         #1) Get Data
@@ -39,6 +40,7 @@ class Trainer:
         optimizer = torch.optim.SGD(combined_parameters, lr=0.01)
         loss_fn = DPRLoss()
 
+        os.makedirs(save_path, exist_ok=True)
 
         for epoch in range(epochs):
             print(f'Epoch: {epoch}')
@@ -88,10 +90,10 @@ class Trainer:
                     voutput_documents = document_encoder.forward(vbatch_documents)
                     vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents)
                     correct_vresults += correct_vresults_per_batch
-                    running_vloss += vloss
+                    running_vloss += vloss.item()
 
             avg_vloss = running_vloss / len(validation_loader)
-            validation_accuracy = correct_results/len(training_set)
+            validation_accuracy = correct_results/len(validation_set)
             
 
             print(f'LOSS train: {avg_loss} valid: {avg_vloss}')
@@ -100,9 +102,12 @@ class Trainer:
             #Update the best validation loss and save current weights 
             if avg_vloss < best_vloss:
                 best_vloss = avg_vloss
+                checkpoint_file = os.path.join(save_path, f'best_model{version}.pt')
                 torch.save({
                 'epoch': epoch,
                 'val_loss': avg_vloss,
                 'query_encoder': query_encoder.state_dict(),
                 'document_encoder': document_encoder.state_dict(),
-            }, f'{save_path}best_model{version}.pt')
+                }, checkpoint_file)
+                print(f'Saved new best model to {checkpoint_file}')
+            
