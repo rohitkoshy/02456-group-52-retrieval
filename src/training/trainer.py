@@ -7,7 +7,7 @@ class Trainer:
     def __init__(self):
         self.criterion = DPRLoss()
 
-    def train(self, query_encoder: nn.Module, document_encoder: nn.Module, training_set, validation_set, epochs, batch_size=4, num_workers=2, save_path='outputs/dpr/', version=1, best_vloss = 1000000.):
+    def train(self, query_encoder: nn.Module, document_encoder: nn.Module, training_set, validation_set, epochs, batch_size=4, num_workers=2, save_path='outputs/dpr/', version=1, best_vloss = 1000000., device='cpu', lr=0.01):
 
         #The basic idea (one epoch run):
         #1) Get Data
@@ -30,14 +30,20 @@ class Trainer:
         #Epoch - numer of times we go through all input data
         #For each epoch we get data from a training loader
 
+        # Making sure a GPU is selected if chosen
+        device = torch.device(device)
+        if device.type == 'cuda':
+            pin = device.type
+
+
         # We shuffle the data for training, but not valdiation.
         # If we didn't do it for training, it would break the optimiser and favour the way data is structured
-        training_loader = torch.utils.data.DataLoader(training_set, batch_size=batch_size, shuffle=True, num_workers=num_workers)
-        validation_loader = torch.utils.data.DataLoader(validation_set, batch_size=batch_size, shuffle=False, num_workers=num_workers)
+        training_loader = torch.utils.data.DataLoader(training_set, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=pin)
+        validation_loader = torch.utils.data.DataLoader(validation_set, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=pin)
 
         # Defining the otpimiser and loss function
         combined_parameters = list(query_encoder.parameters()) + list(document_encoder.parameters())
-        optimizer = torch.optim.SGD(combined_parameters, lr=0.01)
+        optimizer = torch.optim.SGD(combined_parameters, lr=lr)
         loss_fn = DPRLoss()
 
         os.makedirs(save_path, exist_ok=True)
@@ -54,6 +60,10 @@ class Trainer:
 
             for i, data in enumerate(training_loader):
                 batch_queries, batch_documents = data
+
+                # Making sure that we can work with our queries and documents on gpu
+                batch_queries = batch_queries.to(device, non_blocking=True)
+                batch_documents = batch_documents.to(device, non_blocking=True)
 
                 #gradients are zeroed for every batch
                 optimizer.zero_grad()
@@ -86,6 +96,9 @@ class Trainer:
             with torch.no_grad():
                 for i, vdata in enumerate(validation_loader):
                     vbatch_queries, vbatch_documents = vdata
+                    vbatch_queries = vbatch_queries.to(device, non_blocking=True)
+                    vbatch_documents = vbatch_documents.to(device, non_blocking=True)
+                    
                     voutput_queries = query_encoder.forward(vbatch_queries)
                     voutput_documents = document_encoder.forward(vbatch_documents)
                     vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents)
@@ -93,7 +106,7 @@ class Trainer:
                     running_vloss += vloss.item()
 
             avg_vloss = running_vloss / len(validation_loader)
-            validation_accuracy = correct_results/len(validation_set)
+            validation_accuracy = correct_vresults/len(validation_set)
             
 
             print(f'LOSS train: {avg_loss} valid: {avg_vloss}')
