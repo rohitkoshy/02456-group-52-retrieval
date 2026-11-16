@@ -96,7 +96,7 @@ def main(cfg):
                         save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr)
         
         
-            dpr.GetScore(test_queries, corpus.all_documents)
+            # dpr.GetScore(test_queries, corpus.all_documents)
     
     
 if __name__ == '__main__':

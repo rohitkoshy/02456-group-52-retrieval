@@ -29,7 +29,7 @@ class EncoderBlock(nn.Module):
         )
 
 
-    def forward(self, x: torch.tensor) -> torch.tensor:
+    def forward(self, x: torch.tensor, mask=None) -> torch.tensor:
         """
         Run a forward pass on the model
         Input must be of size (number of inputs, embedding dimension)
@@ -42,7 +42,7 @@ class EncoderBlock(nn.Module):
         # xn ← xn + mlp[xn] ∀ n ∈ {1, . . . , N}
         # X ← LayerNorm[X]
 
-        x = x + self.multiHeadModel.forward(x)
+        x = x + self.multiHeadModel.forward(x, mask)
         x = self.layerNormModel1.forward(x)
         # x is of size (B, N, D)
         # The way nn.Linear works is that it treats first dimension as a number of samples, and others as inputs

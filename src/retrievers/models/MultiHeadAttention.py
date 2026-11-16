@@ -39,7 +39,7 @@ class MultiHeadedAttention(nn.Module):
             '''
             softmax_class = nn.Softmax(dim=-1)
             #Batch update: transpose directly knows to affect N and D/H dimensions from (B, H, N, D/H)       
-            matrix_mult = Q @ K.transpose(-2, -1)/self.scaling_factor
+            matrix_mult = Q @ K.transpose(-2, -1)/self.scaling_factor       # (B, H, N, N)
             if mask is not None:
                 matrix_mult = mask + matrix_mult
             result = softmax_class(matrix_mult)
