@@ -6,6 +6,7 @@ from src.retrievers.utils import retrieveQueryAndGetRelevancies
 from src.evaluation.metrics import Evaluate
 from src.retrievers.dpr import DPR
 from src.training.trainer import Trainer
+from transformers import AutoTokenizer
 
 @hydra.main(config_path='config', config_name='fiqa_experiment.yaml', version_base=None)
 def main(cfg):
@@ -57,14 +58,20 @@ def main(cfg):
 
     
     ### Initialize TF-IDF class
-    tf_idf = TFIDF(documents=corpus.all_documents)
+#    tf_idf = TFIDF(documents=corpus.all_documents)
     dpr = DPR(cfg)
     trainer = Trainer()
     t = cfg.training
-    trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
+
+    tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
+
+    trainer.train(dpr.query_encoder, dpr.document_encoder, tokenizer(train_queries), tokenizer(val_queries),
                 epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
                 save_path=t.save_dir, version=t.version)
-    
+
+
+    dpr.GetScore(test_queries, corpus.all_documents)
+
     ### Retrieve top-k relevant queries
     tfidf_train_relevancies = retrieveQueryAndGetRelevancies(tf_idf, train_queries, k=cfg.top_k)
     tfidf_val_relevancies = retrieveQueryAndGetRelevancies(tf_idf, val_queries, k=cfg.top_k)

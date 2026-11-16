@@ -7,3 +7,8 @@ feed_forward_dim: 768
 
 # Whether to load weights or not
 checkpoint_path: null
+
+#Tokenizer
+tokenizer: google-bert/bert-base-uncased
+
+max_seq_len: 500
