@@ -43,7 +43,7 @@ class Trainer:
 
         # Defining the otpimiser and loss function
         combined_parameters = list(query_encoder.parameters()) + list(document_encoder.parameters())
-        optimizer = torch.optim.SGD(combined_parameters, lr=lr)
+        optimizer = torch.optim.AdamW(combined_parameters, lr=lr, weight_decay=lr)
         loss_fn = DPRLoss()
 
         os.makedirs(save_path, exist_ok=True)
@@ -51,8 +51,8 @@ class Trainer:
         for epoch in range(epochs):
             print(f'Epoch: {epoch}')
 
-            query_encoder.train(True)
-            document_encoder.train(True)
+            query_encoder.train()
+            document_encoder.train()
 
             # Training
             running_loss = 0
@@ -79,14 +79,16 @@ class Trainer:
                 # adjust the weights
                 optimizer.step()
 
+                # print(f"Loss item{loss.item()}")
+
                 running_loss += loss.item()
 
             avg_loss = running_loss / len(training_loader)
             training_accuracy = correct_results/len(training_set)
 
             # Stops dropping values and passes everythign through
-            query_encoder.train(False)
-            document_encoder.train(False)
+            query_encoder.eval()
+            document_encoder.eval()
 
             # Validation
             running_vloss = 0.0

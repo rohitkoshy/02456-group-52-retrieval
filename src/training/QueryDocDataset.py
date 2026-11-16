@@ -11,6 +11,9 @@ class QueryDocDataset(Dataset):
         return len(self.questions)
 
     def _enc(self, text):
+        '''
+        Tokenizes the input
+        '''
         return self.tok(text, padding='max_length', truncation=True,
                         max_length=self.max_len, return_tensors='pt')['input_ids'].squeeze(0)
 

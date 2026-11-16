@@ -14,3 +14,6 @@ top_k: 10
 hydra:
   run:
     dir: outputs/dpr/ #"outputs/tf_idf/"  # Separate directory for evaluation outputs
+
+algo:
+  name:

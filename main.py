@@ -57,23 +57,6 @@ def main(cfg):
                     ]
 
     match cfg.algo.name:
-        case _:
-            dpr = DPR(cfg)
-
-            trainer = Trainer()
-            t = cfg.training
-            
-            tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
-            train_set = QueryDocDataset(corpus.train, tokenizer, cfg.model.max_seq_len)
-            val_set = QueryDocDataset(corpus.val,   tokenizer, cfg.model.max_seq_len)
-            
-            trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
-                        epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
-                        save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr)
-        
-        
-            dpr.GetScore(test_queries, corpus.all_documents)
-        
         case 'tf_idf':
 
             ### Initialize TF-IDF class
@@ -97,6 +80,24 @@ def main(cfg):
             print(f'Train results: {train_scores}')
             print(f'Val results: {val_scores}')
             print(f'Test results: {test_scores}')
+            
+        case _:
+            dpr = DPR(cfg)
+
+            trainer = Trainer()
+            t = cfg.training
+            
+            tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
+            train_set = QueryDocDataset(corpus.train, tokenizer, cfg.model.max_seq_len)
+            val_set = QueryDocDataset(corpus.val,   tokenizer, cfg.model.max_seq_len)
+            
+            trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
+                        epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
+                        save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr)
+        
+        
+            dpr.GetScore(test_queries, corpus.all_documents)
+    
     
 if __name__ == '__main__':
     main()
