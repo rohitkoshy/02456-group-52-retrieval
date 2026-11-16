@@ -100,7 +100,7 @@ class TFIDF(Retriever):
             query_elements = self.PreprocessText(query)
             query_element_counts = Counter(query_elements) # Precomputed counts per step
             query_vector[row_index, :] = [
-                query_element_counts[word] for word in self.corpus_vocabulary
+                query_element_counts[term] for term in self.corpus_vocabulary
             ]   
 
         return query_vector.tocsr()
