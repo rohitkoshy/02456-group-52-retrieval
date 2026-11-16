@@ -43,7 +43,7 @@ class Trainer:
 
         # Defining the otpimiser and loss function
         combined_parameters = list(query_encoder.parameters()) + list(document_encoder.parameters())
-        optimizer = torch.optim.AdamW(combined_parameters, lr=lr, weight_decay=lr)
+        optimizer = torch.optim.AdamW(combined_parameters, lr=lr, weight_decay=0.01) # weight_decay=lr
         loss_fn = DPRLoss()
 
         os.makedirs(save_path, exist_ok=True)
