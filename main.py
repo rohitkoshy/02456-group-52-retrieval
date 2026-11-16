@@ -55,36 +55,43 @@ def main(cfg):
                         for idx in range(int(corpus.train.num_rows * squad_split), corpus.train.num_rows)
                     ]
 
+    match cfg.algo.name:
+        case "transformer":
+            dpr = DPR(cfg)
 
+            tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
+
+            trainer.train(dpr.query_encoder, dpr.document_encoder, tokenizer(train_queries), tokenizer(val_queries),
+                        epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
+                        save_path=t.save_dir, version=t.version)
+
+            dpr.GetScore(test_queries, corpus.all_documents)
+        
+        case _:
+
+            ### Initialize TF-IDF class
+            tf_idf = TFIDF(documents=corpus.all_documents)
+
+            trainer = Trainer()
+            t = cfg.training
+
+
+
+            ### Retrieve top-k relevant queries
+            tfidf_train_relevancies = retrieveQueryAndGetRelevancies(tf_idf, train_queries, k=cfg.top_k)
+            tfidf_val_relevancies = retrieveQueryAndGetRelevancies(tf_idf, val_queries, k=cfg.top_k)
+            tfidf_test_relevancies = retrieveQueryAndGetRelevancies(tf_idf, test_queries, k=cfg.top_k)
+
+            ### Evaluate
+            train_scores = Evaluate(tfidf_train_relevancies, train_queries)
+            val_scores = Evaluate(tfidf_val_relevancies, val_queries)
+            test_scores = Evaluate(tfidf_test_relevancies, test_queries)
+
+            print(f'Train results: {train_scores}')
+            print(f'Val results: {val_scores}')
+            print(f'Test results: {test_scores}')
     
-    ### Initialize TF-IDF class
-#    tf_idf = TFIDF(documents=corpus.all_documents)
-    dpr = DPR(cfg)
-    trainer = Trainer()
-    t = cfg.training
 
-    tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
-
-    trainer.train(dpr.query_encoder, dpr.document_encoder, tokenizer(train_queries), tokenizer(val_queries),
-                epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
-                save_path=t.save_dir, version=t.version)
-
-
-    dpr.GetScore(test_queries, corpus.all_documents)
-
-    ### Retrieve top-k relevant queries
-    tfidf_train_relevancies = retrieveQueryAndGetRelevancies(tf_idf, train_queries, k=cfg.top_k)
-    tfidf_val_relevancies = retrieveQueryAndGetRelevancies(tf_idf, val_queries, k=cfg.top_k)
-    tfidf_test_relevancies = retrieveQueryAndGetRelevancies(tf_idf, test_queries, k=cfg.top_k)
-
-    ### Evaluate
-    train_scores = Evaluate(tfidf_train_relevancies, train_queries)
-    val_scores = Evaluate(tfidf_val_relevancies, val_queries)
-    test_scores = Evaluate(tfidf_test_relevancies, test_queries)
-
-    print(f'Train results: {train_scores}')
-    print(f'Val results: {val_scores}')
-    print(f'Test results: {test_scores}')
 
 if __name__ == '__main__':
     main()
