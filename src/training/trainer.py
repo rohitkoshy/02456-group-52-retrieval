@@ -34,6 +34,8 @@ class Trainer:
         device = torch.device(device)
         if device.type == 'cuda':
             pin = device.type
+        else:
+            pin = None
 
 
         # We shuffle the data for training, but not valdiation.

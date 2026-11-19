@@ -6,7 +6,7 @@ defaults:
   - training: dpr
 
 
-device: cuda
+device: cpu
 base_path: "."
 top_k: 10
 
@@ -14,6 +14,3 @@ top_k: 10
 hydra:
   run:
     dir: outputs/dpr/ #"outputs/tf_idf/"  # Separate directory for evaluation outputs
-
-algo:
-  name:

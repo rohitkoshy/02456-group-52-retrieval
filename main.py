@@ -56,7 +56,7 @@ def main(cfg):
                         for idx in range(int(corpus.train.num_rows * squad_split), corpus.train.num_rows)
                     ]
 
-    match cfg.algo.name:
+    match cfg.retriever.method:
         case 'tf_idf':
 
             ### Initialize TF-IDF class
