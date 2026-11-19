@@ -11,10 +11,10 @@ class TFIDF(Retriever):
         self.corpus_vocabulary = self.GetCorpusVocabulary()
         self.n_documents = len(self.index.GetDocuments())
         self.n_terms = len(self.corpus_vocabulary)
-        self.idf = self.GetInverseDocumentFrequencies()
 
         # Only run if we are in TFIDF class
         if type(self) == TFIDF:
+            self.idf = self.GetInverseDocumentFrequencies()
             self.tfidf_matrix = self.GetDocumentsTFIDFVectors()
 
     def PreprocessText(self, text: str) -> list[str]:
@@ -54,13 +54,13 @@ class TFIDF(Retriever):
 
         return document_frequencies
        
-    def GetInverseDocumentFrequencies(self) -> dict[str, float]:
+    def GetInverseDocumentFrequencies(self, numerator_term: int = 0, denominator_term: float = 0) -> dict[str, float]:
         """
         Returns a dict with terms and their corresponding inverse document frequencies.
         """
         return {
             term: np.log(
-                self.n_documents / document_frequency
+                (self.n_documents + numerator_term) / (document_frequency + denominator_term)
             ) for term, document_frequency in self.GetDocumentFrequencies().items()
         }
     
