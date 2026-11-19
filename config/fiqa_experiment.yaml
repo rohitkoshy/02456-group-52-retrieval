@@ -6,7 +6,7 @@ defaults:
   - training: dpr
 
 
-device: cpu
+device: cuda
 base_path: "."
 top_k: 10
 
