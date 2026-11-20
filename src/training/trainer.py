@@ -2,12 +2,21 @@ import os
 import torch
 import torch.nn as nn
 from src.training.loss import DPRLoss
+import re
+
+def next_model_version(save_path, prefix='best_model'):
+    """Return 1 + the highest N among save_path/{prefix}N.pt, or 1 if none exist."""
+    if not os.path.isdir(save_path):
+        return 1
+    pattern = re.compile(rf'^{re.escape(prefix)}(\d+)\.pt$')
+    versions = [int(m.group(1)) for f in os.listdir(save_path) if (m := pattern.match(f))]
+    return max(versions, default=0) + 1
 
 class Trainer:
     def __init__(self):
         self.criterion = DPRLoss()
 
-    def train(self, query_encoder: nn.Module, document_encoder: nn.Module, training_set, validation_set, epochs, batch_size=4, num_workers=2, save_path='outputs/dpr/', version=1, best_vloss = 1000000., device='cpu', lr=0.01):
+    def train(self, query_encoder: nn.Module, document_encoder: nn.Module, training_set, validation_set, epochs, batch_size=4, num_workers=2, save_path='outputs/dpr/', version=None, best_vloss = 1000000., device='cpu', lr=0.01, config=None):
 
         #The basic idea (one epoch run):
         #1) Get Data
@@ -36,6 +45,10 @@ class Trainer:
             pin = device.type
         else:
             pin = None
+
+        #Definign the version number:
+        if version is None:
+            version = next_model_version(save_path)
 
 
         # We shuffle the data for training, but not valdiation.
@@ -123,8 +136,11 @@ class Trainer:
                 torch.save({
                 'epoch': epoch,
                 'val_loss': avg_vloss,
+                'train_loss': avg_loss,
+                'config': config,                              # model + training + dataset settings
                 'query_encoder': query_encoder.state_dict(),
                 'document_encoder': document_encoder.state_dict(),
+                'optimizer': optimizer.state_dict(),
                 }, checkpoint_file)
                 print(f'Saved new best model to {checkpoint_file}')
             

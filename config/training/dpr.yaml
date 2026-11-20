@@ -3,4 +3,4 @@ batch_size: 64
 lr: 5e-5
 num_workers: 2
 save_dir: outputs/dpr/
-version: 2
+version: null

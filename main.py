@@ -9,6 +9,7 @@ from src.retrievers.dpr import DPR
 from src.training.trainer import Trainer
 from transformers import AutoTokenizer
 from src.training.QueryDocDataset import QueryDocDataset
+from omegaconf import OmegaConf
 
 @hydra.main(config_path='config', config_name='fiqa_experiment.yaml', version_base=None)
 def main(cfg):
@@ -107,7 +108,7 @@ def main(cfg):
             
             trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
                         epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
-                        save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr)
+                        save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr, config=OmegaConf.to_container(cfg, resolve=True))
         
         
             # dpr.GetScore(test_queries, corpus.all_documents)
