@@ -1,9 +1,14 @@
 import hydra
 from src.data_utils.corpus import Corpus
 from src.retrievers.tf_idf import TFIDF
+from src.retrievers.bm25 import BM25
 from src.data_utils.query import Query
 from src.retrievers.utils import retrieveQueryAndGetRelevancies
 from src.evaluation.metrics import Evaluate
+from src.retrievers.dpr import DPR
+from src.training.trainer import Trainer
+from transformers import AutoTokenizer
+from src.training.QueryDocDataset import QueryDocDataset
 
 @hydra.main(config_path='config', config_name='fiqa_experiment.yaml', version_base=None)
 def main(cfg):
@@ -52,24 +57,61 @@ def main(cfg):
                         for idx in range(int(corpus.train.num_rows * squad_split), corpus.train.num_rows)
                     ]
 
+    match cfg.retriever.method:
+        case 'tf_idf':
 
+            ### Initialize TF-IDF class
+            tf_idf = TFIDF(documents=corpus.all_documents)
+
+            ### Retrieve top-k relevant queries
+            tfidf_train_relevancies = retrieveQueryAndGetRelevancies(tf_idf, train_queries, k=cfg.top_k)
+            tfidf_val_relevancies = retrieveQueryAndGetRelevancies(tf_idf, val_queries, k=cfg.top_k)
+            tfidf_test_relevancies = retrieveQueryAndGetRelevancies(tf_idf, test_queries, k=cfg.top_k)
+
+            ### Evaluate
+            train_scores = Evaluate(tfidf_train_relevancies, train_queries)
+            val_scores = Evaluate(tfidf_val_relevancies, val_queries)
+            test_scores = Evaluate(tfidf_test_relevancies, test_queries)
+
+            print(f'Train results: {train_scores}')
+            print(f'Val results: {val_scores}')
+            print(f'Test results: {test_scores}')
+
+        case 'bm25':
+            ### Initialize BM25 class
+            bm25 = BM25(documents=corpus.all_documents)
+
+            ### Retrieve top-k relevant queries
+            bm25_train_relevancies = retrieveQueryAndGetRelevancies(bm25, train_queries, k=cfg.top_k)
+            bm25_val_relevancies = retrieveQueryAndGetRelevancies(bm25, val_queries, k=cfg.top_k)
+            bm25_test_relevancies = retrieveQueryAndGetRelevancies(bm25, test_queries, k=cfg.top_k)
+
+            ### Evaluate
+            train_scores = Evaluate(bm25_train_relevancies, train_queries)
+            val_scores = Evaluate(bm25_val_relevancies, val_queries)
+            test_scores = Evaluate(bm25_test_relevancies, test_queries)
+
+            print(f'Train results: {train_scores}')
+            print(f'Val results: {val_scores}')
+            print(f'Test results: {test_scores}')
+            
+        case _:
+            dpr = DPR(cfg)
+
+            trainer = Trainer()
+            t = cfg.training
+            
+            tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
+            train_set = QueryDocDataset(corpus.train, tokenizer, cfg.model.max_seq_len)
+            val_set = QueryDocDataset(corpus.val,   tokenizer, cfg.model.max_seq_len)
+            
+            trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
+                        epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
+                        save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr)
+        
+        
+            # dpr.GetScore(test_queries, corpus.all_documents)
     
-    ### Initialize TF-IDF class
-    tf_idf = TFIDF(documents=corpus.all_documents)
     
-    ### Retrieve top-k relevant queries
-    tfidf_train_relevancies = retrieveQueryAndGetRelevancies(tf_idf, train_queries, k=cfg.top_k)
-    tfidf_val_relevancies = retrieveQueryAndGetRelevancies(tf_idf, val_queries, k=cfg.top_k)
-    tfidf_test_relevancies = retrieveQueryAndGetRelevancies(tf_idf, test_queries, k=cfg.top_k)
-
-    ### Evaluate
-    train_scores = Evaluate(tfidf_train_relevancies, train_queries)
-    val_scores = Evaluate(tfidf_val_relevancies, val_queries)
-    test_scores = Evaluate(tfidf_test_relevancies, test_queries)
-
-    print(f'Train results: {train_scores}')
-    print(f'Val results: {val_scores}')
-    print(f'Test results: {test_scores}')
-
 if __name__ == '__main__':
     main()

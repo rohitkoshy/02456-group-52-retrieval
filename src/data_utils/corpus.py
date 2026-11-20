@@ -79,6 +79,7 @@ class Corpus:
         q_id_counter = 0
         doc_id_counter = 0
         relevant_document_ids = {}
+        id_doc_dict = {}
 
         for key in self.ds:
             query_ids = []
@@ -86,11 +87,15 @@ class Corpus:
             for i in range(len(self.ds[key])):
                 query_ids.append(f'q{q_id_counter}')
                 documents = self.ds[key]['text'][i]
+                if isinstance(documents, str): # To handle the squad dataset
+                    documents = [documents]
                 relevant_ids = []
                 for doc in documents:
-                    relevant_ids.append(f'doc{doc_id_counter}')
-                    doc_id_counter += 1
-                
+                    if doc not in id_doc_dict:
+                        id_doc_dict[doc] = f'doc{doc_id_counter}'
+                        doc_id_counter += 1
+                    relevant_ids.append(id_doc_dict[doc])
+
                 document_ids.append(relevant_ids)
                 
                 relevant_document_ids[f'q{q_id_counter}'] = relevant_ids

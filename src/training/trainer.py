@@ -1,3 +1,4 @@
+import os
 import torch
 import torch.nn as nn
 from src.training.loss import DPRLoss
@@ -6,5 +7,124 @@ class Trainer:
     def __init__(self):
         self.criterion = DPRLoss()
 
-    def train(query_encoder: nn.Module, document_encoder: nn.Module):
-        raise NotImplementedError()
+    def train(self, query_encoder: nn.Module, document_encoder: nn.Module, training_set, validation_set, epochs, batch_size=4, num_workers=2, save_path='outputs/dpr/', version=1, best_vloss = 1000000., device='cpu', lr=0.01):
+
+        #The basic idea (one epoch run):
+        #1) Get Data
+        #2) Zero optimisier - optimiser is the way the update gradietns (for example using gradient descent, from import torch.optim as optim)
+        #3) Run the forward
+        #4) Run Loss function comparing the outputs to expected ones
+        #5) Run backward propagation on Loss
+        #6) Run otpimizier step - to adjust the weights
+        #7) Calculate accuracy
+ 
+        #The basic idea (epoch loop)
+        #1)Run one epoch
+        #2)Get loss from that epoch run
+        #3) Run the model on all validation data, get the total loss and calculater teh average form the loss on valdiation data
+        #4) If the current loss on validation data is better than the global best, update it
+        #5) Run the next epoch
+
+        #We do this, because we don;t eventaully save the weights form the last epoch - we save the weights form the model that did best on validation data!
+
+        #Epoch - numer of times we go through all input data
+        #For each epoch we get data from a training loader
+
+        # Making sure a GPU is selected if chosen
+        device = torch.device(device)
+        if device.type == 'cuda':
+            pin = device.type
+        else:
+            pin = None
+
+
+        # We shuffle the data for training, but not valdiation.
+        # If we didn't do it for training, it would break the optimiser and favour the way data is structured
+        training_loader = torch.utils.data.DataLoader(training_set, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=pin)
+        validation_loader = torch.utils.data.DataLoader(validation_set, batch_size=batch_size, shuffle=False, num_workers=num_workers, pin_memory=pin)
+
+        # Defining the otpimiser and loss function
+        combined_parameters = list(query_encoder.parameters()) + list(document_encoder.parameters())
+        optimizer = torch.optim.AdamW(combined_parameters, lr=lr, weight_decay=0.01) # weight_decay=lr
+        loss_fn = DPRLoss()
+
+        os.makedirs(save_path, exist_ok=True)
+
+        for epoch in range(epochs):
+            print(f'Epoch: {epoch}')
+
+            query_encoder.train()
+            document_encoder.train()
+
+            # Training
+            running_loss = 0
+            correct_results = 0
+
+            for i, data in enumerate(training_loader):
+                batch_queries, batch_documents = data
+
+                # Making sure that we can work with our queries and documents on gpu
+                batch_queries = batch_queries.to(device, non_blocking=True)
+                batch_documents = batch_documents.to(device, non_blocking=True)
+
+                #gradients are zeroed for every batch
+                optimizer.zero_grad()
+
+                output_queries = query_encoder.forward(batch_queries)
+                output_documents = document_encoder.forward(batch_documents)
+
+                loss,correct_results_per_batch = loss_fn.forward(output_queries, output_documents)
+                correct_results += correct_results_per_batch
+
+                loss.backward()
+
+                # adjust the weights
+                optimizer.step()
+
+                # print(f"Loss item{loss.item()}")
+
+                running_loss += loss.item()
+
+            avg_loss = running_loss / len(training_loader)
+            training_accuracy = correct_results/len(training_set)
+
+            # Stops dropping values and passes everythign through
+            query_encoder.eval()
+            document_encoder.eval()
+
+            # Validation
+            running_vloss = 0.0
+            correct_vresults = 0
+
+            #disables gradietn tracking (memory optimisation)
+            with torch.no_grad():
+                for i, vdata in enumerate(validation_loader):
+                    vbatch_queries, vbatch_documents = vdata
+                    vbatch_queries = vbatch_queries.to(device, non_blocking=True)
+                    vbatch_documents = vbatch_documents.to(device, non_blocking=True)
+                    
+                    voutput_queries = query_encoder.forward(vbatch_queries)
+                    voutput_documents = document_encoder.forward(vbatch_documents)
+                    vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents)
+                    correct_vresults += correct_vresults_per_batch
+                    running_vloss += vloss.item()
+
+            avg_vloss = running_vloss / len(validation_loader)
+            validation_accuracy = correct_vresults/len(validation_set)
+            
+
+            print(f'LOSS train: {avg_loss} valid: {avg_vloss}')
+            print(f'Accuracy train: {training_accuracy} valid: {validation_accuracy}')
+
+            #Update the best validation loss and save current weights 
+            if avg_vloss < best_vloss:
+                best_vloss = avg_vloss
+                checkpoint_file = os.path.join(save_path, f'best_model{version}.pt')
+                torch.save({
+                'epoch': epoch,
+                'val_loss': avg_vloss,
+                'query_encoder': query_encoder.state_dict(),
+                'document_encoder': document_encoder.state_dict(),
+                }, checkpoint_file)
+                print(f'Saved new best model to {checkpoint_file}')
+            

@@ -11,10 +11,10 @@ class TFIDF(Retriever):
         self.corpus_vocabulary = self.GetCorpusVocabulary()
         self.n_documents = len(self.index.GetDocuments())
         self.n_terms = len(self.corpus_vocabulary)
-        self.idf = self.GetInverseDocumentFrequencies()
 
         # Only run if we are in TFIDF class
         if type(self) == TFIDF:
+            self.idf = self.GetInverseDocumentFrequencies()
             self.tfidf_matrix = self.GetDocumentsTFIDFVectors()
 
     def PreprocessText(self, text: str) -> list[str]:
@@ -22,8 +22,10 @@ class TFIDF(Retriever):
         Remove unwanted characters from text and lowercase
         """
         # We don't need to use explicit stopwords for TF IDF because by definition it will give a lower score for common words
-        # Lowercasing and splitting out words that only contain a-z, 0-9 and apostrophes (TODO: We might want to lemmatize in the future, based on results)
-        return re.findall(r"[a-z0-9']+", text.lower())
+        # Lowercasing and splitting out words that only contain a-z, 0-9 after removing apostrophes (TODO: We might want to lemmatize in the future, based on results)
+        text = text.lower() # First lowercasing
+        text = re.sub(r"['’]", "", text) # Removing apostrophes
+        return re.findall(r"[a-z0-9]+", text.lower())
 
     def GetPreprocessedDocument(self, document: Document) -> list[str]:
         """
@@ -52,13 +54,13 @@ class TFIDF(Retriever):
 
         return document_frequencies
        
-    def GetInverseDocumentFrequencies(self) -> dict[str, float]:
+    def GetInverseDocumentFrequencies(self, numerator_term: int = 0, denominator_term: float = 0) -> dict[str, float]:
         """
         Returns a dict with terms and their corresponding inverse document frequencies.
         """
         return {
             term: np.log(
-                self.n_documents / document_frequency
+                (self.n_documents + numerator_term) / (document_frequency + denominator_term)
             ) for term, document_frequency in self.GetDocumentFrequencies().items()
         }
     
@@ -77,9 +79,9 @@ class TFIDF(Retriever):
 
         for row_index, document in enumerate(self.index.GetDocuments()):
             term_counts = self.GetDocumentTermCounts(document)
-
+            max_count = max(term_counts.values(), default=1)
             tfidf_matrix[row_index, :] = [
-                term_counts[term] * self.idf[term] for term in self.corpus_vocabulary
+                (term_counts[term]/max_count) * self.idf[term] for term in self.corpus_vocabulary
             ]
         
         return tfidf_matrix.tocsr()   # Convert to CSR format for efficient row slicing
