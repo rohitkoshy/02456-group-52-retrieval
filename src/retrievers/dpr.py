@@ -15,12 +15,12 @@ class DPR:
 
         self.query_encoder = TransformerEncoder(vocab_size=self.tokenizer.vocab_size, max_seq_len=model_params.max_seq_len,
                                   n_layers=model_params.n_layers, n_heads=model_params.n_heads, emb_dim=model_params.emb_dim,
-                                  feed_forward_dim=model_params.feed_forward_dim, pooling_type=model_params.pooling_type,
+                                  feed_forward_dim=model_params.feed_forward_dim, pooling_type=model_params.pooling_type, dropout=model_params.dropout,
                                   padding_idx=self.tokenizer.pad_token_id).to(self.device)
         self.document_encoder = TransformerEncoder(vocab_size=self.tokenizer.vocab_size, max_seq_len=model_params.max_seq_len,
                                   n_layers=model_params.n_layers, n_heads=model_params.n_heads, emb_dim=model_params.emb_dim,
-                                  feed_forward_dim=model_params.feed_forward_dim, pooling_type=model_params.pooling_type,
-                                  padding_idx=self.tokenizer.pad_token_id).to(self.device)
+                                  feed_forward_dim=model_params.feed_forward_dim, pooling_type=model_params.pooling_type, 
+                                  dropout=model_params.dropout, padding_idx=self.tokenizer.pad_token_id).to(self.device)
 
         # If the checkpoint is set, load the desired weights
         if self.cfg.model.get('checkpoint_path'):
