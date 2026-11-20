@@ -19,7 +19,7 @@ class EncoderBlock(nn.Module):
         Instantiate the model.
         """
         self.model = None
-        self.multiHeadModel = MultiHeadedAttention(self.n_heads, self.emb_dim, self.feed_forward_dim, self.dropout)
+        self.multiHeadModel = MultiHeadedAttention(self.n_heads, self.emb_dim, self.dropout)
         self.layerNormModel1 = LayerNorm(self.emb_dim)
         self.layerNormModel2 = LayerNorm(self.emb_dim)
         self.MLP = nn.Sequential(

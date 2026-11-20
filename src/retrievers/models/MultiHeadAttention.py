@@ -5,12 +5,11 @@ from math import sqrt
 
 class MultiHeadedAttention(nn.Module):
     """A Multi-head attention layer."""
-    def __init__(self, n_heads, emb_dim, feed_forward_dim, dropout=0.1):
+    def __init__(self, n_heads, emb_dim, dropout=0.1):
         #Note: n_of_inputs is not used
         super().__init__()
         self.n_heads = n_heads
         self.emb_dim = emb_dim
-        self.feed_forward_dim = feed_forward_dim
         self.head_query_dimension = emb_dim // n_heads
 
         #we need to store weight matrices 
