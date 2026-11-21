@@ -24,5 +24,9 @@ class QueryDocDataset(Dataset):
 
         This function is used specifically by Dataloader, so it returns a tokenised data
         '''
-        doc = random.choice(self.docs[i])
+        docs = self.docs[i]
+        if isinstance(docs, str):   # SQuAD: If there is a single document per query, leave it
+            doc = docs
+        else:                       # FiQA: pick a random document per query
+            doc = random.choice(docs)
         return self._enc(self.questions[i]), self._enc(doc)
