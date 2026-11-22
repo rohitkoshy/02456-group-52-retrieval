@@ -96,7 +96,7 @@ def main(cfg):
             print(f'Val results: {val_scores}')
             print(f'Test results: {test_scores}')
             
-        case _:
+        case 'dpr':
             dpr = DPR(cfg, documents=corpus.all_documents)
 
             trainer = Trainer()
@@ -105,14 +105,33 @@ def main(cfg):
             tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
             train_set = QueryDocDataset(corpus.train, tokenizer, cfg.model.max_seq_len)
             val_set = QueryDocDataset(corpus.val,   tokenizer, cfg.model.max_seq_len)
-            
-            # trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
-            #             epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
-            #             save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr, config=OmegaConf.to_container(cfg, resolve=True))
-        
-            extracted_queries_from_test_queries_objects = [query.text for query in test_queries]
-            
-            print(dpr.CalculateScores(extracted_queries_from_test_queries_objects))
+
+            if (t.run_training):
+                trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
+                        epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
+                        save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr, config=OmegaConf.to_container(cfg, resolve=True))
+
+                # After training, load weights from last checkpoint into DPR class
+                ckpt = torch.load(checkpoint_file, map_location=cfg.device)
+                dpr.query_encoder.load_state_dict(ckpt['query_encoder'])
+                dpr.document_encoder.load_state_dict(ckpt['document_encoder'])
+            else:
+                print("Remember to specify the weigths to use in checkpoint, when running without training")
+
+            # For testing
+            # extracted_queries_from_test_queries_objects = [query.text for query in test_queries]
+            # print(dpr.CalculateScores(extracted_queries_from_test_queries_objects))
+
+            dpr_val_relevancies  = retrieveQueryAndGetRelevancies(dpr, val_queries,  k=cfg.top_k)
+            dpr_test_relevancies = retrieveQueryAndGetRelevancies(dpr, test_queries, k=cfg.top_k)
+
+            val_scores  = Evaluate(dpr_val_relevancies,  val_queries)
+            test_scores = Evaluate(dpr_test_relevancies, test_queries)
+
+            print(f'Val results: {val_scores}')
+            print(f'Test results: {test_scores}')
+        case _:
+            print("No method was set!")
     
     
 if __name__ == '__main__':

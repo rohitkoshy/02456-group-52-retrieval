@@ -33,9 +33,9 @@ class DPR(Retriever):
 
     def CalculateScores(self, queries,batch_size=256):
         '''
-        Input is list[str] -> a list of sentences
+        Input is list[str] -> a list of queries
          
-        Output is an encoded version (B, B)
+        Output is a score of queries against all documents (Q, D)
 
         The way it would work is that we would Calculate the score against queries and ALL documents.
 
