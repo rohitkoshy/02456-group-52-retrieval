@@ -97,7 +97,7 @@ def main(cfg):
             print(f'Test results: {test_scores}')
             
         case _:
-            dpr = DPR(cfg)
+            dpr = DPR(cfg, documents=corpus.all_documents)
 
             trainer = Trainer()
             t = cfg.training
@@ -106,12 +106,13 @@ def main(cfg):
             train_set = QueryDocDataset(corpus.train, tokenizer, cfg.model.max_seq_len)
             val_set = QueryDocDataset(corpus.val,   tokenizer, cfg.model.max_seq_len)
             
-            trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
-                        epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
-                        save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr, config=OmegaConf.to_container(cfg, resolve=True))
+            # trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
+            #             epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
+            #             save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr, config=OmegaConf.to_container(cfg, resolve=True))
         
-        
-            # dpr.GetScore(test_queries, corpus.all_documents)
+            extracted_queries_from_test_queries_objects = [query.text for query in test_queries]
+            
+            print(dpr.CalculateScores(extracted_queries_from_test_queries_objects))
     
     
 if __name__ == '__main__':
