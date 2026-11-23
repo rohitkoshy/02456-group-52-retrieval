@@ -50,7 +50,6 @@ class Trainer:
         if version is None:
             version = next_model_version(save_path)
 
-
         # We shuffle the data for training, but not valdiation.
         # If we didn't do it for training, it would break the optimiser and favour the way data is structured
         training_loader = torch.utils.data.DataLoader(training_set, batch_size=batch_size, shuffle=True, num_workers=num_workers, pin_memory=pin)
@@ -143,4 +142,6 @@ class Trainer:
                 'optimizer': optimizer.state_dict(),
                 }, checkpoint_file)
                 print(f'Saved new best model to {checkpoint_file}')
+
+        return f"outputs/dpr/best_model{version}.pt"
             

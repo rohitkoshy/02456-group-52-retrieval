@@ -1,4 +1,5 @@
 import hydra
+import torch
 from src.data_utils.corpus import Corpus
 from src.retrievers.tf_idf import TFIDF
 from src.retrievers.bm25 import BM25
@@ -107,12 +108,12 @@ def main(cfg):
             val_set = QueryDocDataset(corpus.val,   tokenizer, cfg.model.max_seq_len)
 
             if (t.run_training):
-                trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
+                last_checkpoint = trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
                         epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
                         save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr, config=OmegaConf.to_container(cfg, resolve=True))
 
                 # After training, load weights from last checkpoint into DPR class
-                ckpt = torch.load(checkpoint_file, map_location=cfg.device)
+                ckpt = torch.load(last_checkpoint, map_location=cfg.device)
                 dpr.query_encoder.load_state_dict(ckpt['query_encoder'])
                 dpr.document_encoder.load_state_dict(ckpt['document_encoder'])
             else:

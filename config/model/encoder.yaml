@@ -1,9 +1,9 @@
 pooling_type: 'mean' # mean | cls | max
-emb_dim: 256
+emb_dim: 128
 # hidden_dim: 32    ????
 n_heads: 4
-n_layers: 4
-feed_forward_dim: 1024
+n_layers: 6
+feed_forward_dim: 768
 dropout: 0.2
 
 # Whether to load weights or not
