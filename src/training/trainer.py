@@ -124,20 +124,20 @@ class Trainer:
                     
                     voutput_queries = query_encoder.forward(vbatch_queries)
                     voutput_documents = document_encoder.forward(vbatch_documents)
-                    vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents)
+                    vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents, normalise=True, temperature=0.05)
                     correct_vresults += correct_vresults_per_batch
                     running_vloss += vloss.item()
 
             avg_vloss = running_vloss / len(validation_loader)
             validation_accuracy = correct_vresults/len(validation_set)
-            
+
             # Asses best model based on RecallK maybe instead
             config = OmegaConf.to_container(cfg, resolve=True) if cfg is not None else None
             val_scores = None
             if validation_accuracy is not None and cfg is not None:
                 dpr_val_relevancies  = retrieveQueryAndGetRelevancies(dpr, validation_queries,  k=cfg.top_k)
                 val_scores  = Evaluate(dpr_val_relevancies,  validation_queries)
-                print(f'Val scpres: {val_scores}')
+                print(f'Val scores: {val_scores}')
 
             
 

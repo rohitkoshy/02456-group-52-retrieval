@@ -2,10 +2,11 @@ import random, torch
 from torch.utils.data import Dataset
 
 class QueryDocDataset(Dataset):
-    def __init__(self, split, tokenizer, max_len):
+    def __init__(self, split, tokenizer, max_len, pick_docs_at_random=True):
         self.questions = list(split['question'])
         self.docs = list(split['text'])
         self.tok, self.max_len = tokenizer, max_len
+        self.pick_docs_at_random = pick_docs_at_random
 
     def __len__(self):
         return len(self.questions)
@@ -32,5 +33,8 @@ class QueryDocDataset(Dataset):
         else:                       
         # FiQA has different implementation, where each ground_truth column has a LIST of documents
         # Hhnce, one of them is picked at random
-            doc = random.choice(docs)
+            if self.pick_docs_at_random:
+                doc = random.choice(docs)
+            else:
+                doc = docs[0]
         return self._enc(self.questions[i]), self._enc(doc)
