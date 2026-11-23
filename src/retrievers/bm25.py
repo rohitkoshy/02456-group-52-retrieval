@@ -8,7 +8,9 @@ class BM25(TFIDF):
         self.k1 = k1
         self.b = b
         self.idf = self.GetInverseDocumentFrequencies(numerator_term=1, denominator_term=0.5)
+        self.d_avg = self.GetDocumentLengths(self.index.GetDocuments())
         self.bm25_matrix = self.GetDocumentsBM25Vectors()
+
     
     def GetDocumentLengths(self, documents: list[dict]):
         document_lengths = {}
@@ -17,7 +19,7 @@ class BM25(TFIDF):
             length = len(self.GetPreprocessedDocument(document))
             document_lengths[document] = length
             average_document_length += length
-        return document_lengths, average_document_length/len(documents)
+        return average_document_length/len(documents)
     
     def GetDocumentsBM25Vectors(self, documents: list[dict] = None):
         """
@@ -29,20 +31,22 @@ class BM25(TFIDF):
         # Initialize a sparse matrix
         bm25_matrix = lil_matrix((len(documents), self.n_terms), dtype=np.float32)
 
-        doc_lengths, d_avg = self.GetDocumentLengths(documents)
-
         for row_index, document in enumerate(documents):
             term_counts = self.GetDocumentTermCounts(document)
+            document_length = len(self.GetPreprocessedDocument(document))
             bm25_matrix[row_index, :] = [
-                (term_counts[term] * (self.k1 + 1))/(term_counts[term] + self.k1 * (1 - self.b + self.b * doc_lengths[document] / d_avg)) * self.idf[term] for term in self.corpus_vocabulary
+                (term_counts[term] * (self.k1 + 1))/(term_counts[term] + self.k1 * (1 - self.b + self.b * document_length / self.d_avg)) * self.idf[term] for term in self.corpus_vocabulary
             ]
 
         return bm25_matrix.tocsr()   # Convert to CSR format for efficient row slicing
 
     def EncodeAndAppendUnseenDocumentVectors(self, unseen_documents: list[dict] = None):
-        deduplicated_unseen_documents = self.index.AddDocuments(unseen_documents) # Added to make base_retriever work
+        deduplicated_documents = self.index.AddDocuments(unseen_documents) # Added to make base_retriever work
 
-        unseen_bm25_matrix = self.GetDocumentsBM25Vectors(deduplicated_unseen_documents)
+        if not deduplicated_documents:
+            return
+
+        unseen_bm25_matrix = self.GetDocumentsBM25Vectors(deduplicated_documents)
 
         self.bm25_matrix = vstack(
             [self.bm25_matrix, unseen_bm25_matrix],

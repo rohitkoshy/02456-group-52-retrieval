@@ -111,9 +111,12 @@ class TFIDF(Retriever):
         return query_vector.tocsr()
 
     def EncodeAndAppendUnseenDocumentVectors(self, unseen_documents: list[dict] = None):
-        deduplicated_unseen_documents = self.index.AddDocuments(unseen_documents) # Added to make base_retriever work
+        deduplicated_documents = self.index.AddDocuments(unseen_documents) # Added to make base_retriever work
 
-        unseen_tfidf_matrix = self.GetDocumentsTFIDFVectors(deduplicated_unseen_documents)
+        if not deduplicated_documents:
+            return
+
+        unseen_tfidf_matrix = self.GetDocumentsTFIDFVectors(deduplicated_documents)
 
         self.tfidf_matrix = vstack(
             [self.tfidf_matrix, unseen_tfidf_matrix],
