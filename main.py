@@ -110,7 +110,8 @@ def main(cfg):
             if (t.run_training):
                 last_checkpoint = trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
                         epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
-                        save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr, config=OmegaConf.to_container(cfg, resolve=True))
+                        save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr,
+                        cfg=cfg, dpr=dpr, validation_queries=val_queries)
 
                 # After training, load weights from last checkpoint into DPR class
                 ckpt = torch.load(last_checkpoint, map_location=cfg.device)
