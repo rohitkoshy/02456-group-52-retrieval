@@ -107,7 +107,7 @@ def main(cfg):
             train_set = QueryDocDataset(corpus.train, tokenizer, cfg.model.max_seq_len)
             # We set pick_docs_at_random to False so that the validation queries are measured against the same documents
             # For each batch in the training
-            val_set = QueryDocDataset(corpus.val,   tokenizer, cfg.model.max_seq_len, pick_docs_at_random=False)
+            val_set = QueryDocDataset(corpus.val, tokenizer, cfg.model.max_seq_len, pick_docs_at_random=False)
 
             if (t.run_training):
                 last_checkpoint = trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
