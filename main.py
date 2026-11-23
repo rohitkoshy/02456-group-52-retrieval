@@ -62,7 +62,9 @@ def main(cfg):
         case 'tf_idf':
 
             ### Initialize TF-IDF class
-            tf_idf = TFIDF(documents=corpus.all_documents)
+            tf_idf = TFIDF(documents=corpus.train)
+            tf_idf.EncodeAndAppendUnseenDocumentVectors(corpus.val)
+            tf_idf.EncodeAndAppendUnseenDocumentVectors(corpus.test)
 
             ### Retrieve top-k relevant queries
             tfidf_train_relevancies = retrieveQueryAndGetRelevancies(tf_idf, train_queries, k=cfg.top_k)
@@ -80,7 +82,9 @@ def main(cfg):
 
         case 'bm25':
             ### Initialize BM25 class
-            bm25 = BM25(documents=corpus.all_documents)
+            bm25 = BM25(documents=corpus.train)
+            bm25.EncodeAndAppendUnseenDocumentVectors(corpus.val)
+            bm25.EncodeAndAppendUnseenDocumentVectors(corpus.test)
 
             ### Retrieve top-k relevant queries
             bm25_train_relevancies = retrieveQueryAndGetRelevancies(bm25, train_queries, k=cfg.top_k)

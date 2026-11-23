@@ -1,14 +1,14 @@
 from src.data_utils.document import Document
 from src.retrievers.base_retriever import Retriever
 import numpy as np
-from scipy.sparse import lil_matrix
+from scipy.sparse import lil_matrix, vstack
 from collections import Counter
 import re # For regex
 
 class TFIDF(Retriever):
     def __init__(self, documents: list[dict] = None, index_path: str = None) -> None:
         super(TFIDF, self).__init__(documents, index_path)
-        self.corpus_vocabulary = self.GetCorpusVocabulary()
+        self.corpus_vocabulary = self.GetCorpusVocabulary() # This is only based on the train documents
         self.n_documents = len(self.index.GetDocuments())
         self.n_terms = len(self.corpus_vocabulary)
 
@@ -70,14 +70,17 @@ class TFIDF(Retriever):
         """
         return Counter(self.GetPreprocessedDocument(document))
 
-    def GetDocumentsTFIDFVectors(self):
+    def GetDocumentsTFIDFVectors(self, documents: list[dict] = None):
         """
         Returns a n_documents x n_terms matrix whose element (i, j) is the td-idf score of the j'th term in the i'th document.
         """
-        # Initialize a sparse matrix
-        tfidf_matrix = lil_matrix((self.n_documents, self.n_terms), dtype=np.float32)
+        if documents is None:
+            documents = self.index.GetDocuments()
 
-        for row_index, document in enumerate(self.index.GetDocuments()):
+        # Initialize a sparse matrix
+        tfidf_matrix = lil_matrix((len(documents), self.n_terms), dtype=np.float32)
+
+        for row_index, document in enumerate(documents):
             term_counts = self.GetDocumentTermCounts(document)
             max_count = max(term_counts.values(), default=1)
             tfidf_matrix[row_index, :] = [
@@ -106,6 +109,17 @@ class TFIDF(Retriever):
             ]   
 
         return query_vector.tocsr()
+
+    def EncodeAndAppendUnseenDocumentVectors(self, unseen_documents: list[dict] = None):
+        deduplicated_unseen_documents = self.index.AddDocuments(unseen_documents) # Added to make base_retriever work
+
+        unseen_tfidf_matrix = self.GetDocumentsTFIDFVectors(deduplicated_unseen_documents)
+
+        self.tfidf_matrix = vstack(
+            [self.tfidf_matrix, unseen_tfidf_matrix],
+            format="csr"
+        )
+        self.n_documents = len(self.index.GetDocuments())
 
     #@time_func
     def CalculateScores(self, queries: list[str]):
