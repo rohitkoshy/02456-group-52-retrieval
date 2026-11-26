@@ -44,6 +44,7 @@ def main(cfg):
                             )
                         for idx in range(corpus.test.num_rows)
                     ]
+        train_split = corpus.train
     else:
         squad_split = 0.8 # 80-20 split on train to get test from it
         train_queries = [Query(corpus.train['question'][idx],
@@ -58,6 +59,9 @@ def main(cfg):
                             )
                         for idx in range(int(corpus.train.num_rows * squad_split), corpus.train.num_rows)
                     ]
+
+        n_train = int(corpus.train.num_rows * 0.8)
+        train_split = corpus.train.select(range(n_train))
 
     match cfg.retriever.method:
         case 'tf_idf':
@@ -104,7 +108,7 @@ def main(cfg):
             t = cfg.training
             
             tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
-            train_set = QueryDocDataset(corpus.train, tokenizer, cfg.model.max_seq_len)
+            train_set = QueryDocDataset(train_split, tokenizer, cfg.model.max_seq_len)
             # We set pick_docs_at_random to False so that the validation queries are measured against the same documents
             # For each batch in the training
             val_set = QueryDocDataset(corpus.val, tokenizer, cfg.model.max_seq_len, pick_docs_at_random=False)

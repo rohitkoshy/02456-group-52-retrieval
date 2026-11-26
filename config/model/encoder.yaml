@@ -5,6 +5,7 @@ n_heads: 4
 n_layers: 6
 feed_forward_dim: 768
 dropout: 0.2
+comment: "God rid of 0.02 multiplier in embedding, normalisation and temperature disabled for loss"
 
 # Whether to load weights or not
 checkpoint_path: null

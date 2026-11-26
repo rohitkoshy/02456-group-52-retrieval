@@ -124,7 +124,7 @@ class Trainer:
                     
                     voutput_queries = query_encoder.forward(vbatch_queries)
                     voutput_documents = document_encoder.forward(vbatch_documents)
-                    vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents, normalise=True, temperature=0.05)
+                    vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents)
                     correct_vresults += correct_vresults_per_batch
                     running_vloss += vloss.item()
 
@@ -152,7 +152,9 @@ class Trainer:
                     torch.save({
                                     'epoch': epoch,
                                     'val_loss': avg_vloss,
+                                    'val_accuracy': validation_accuracy,
                                     'train_loss': avg_loss,
+                                    'train_accuracy': training_accuracy,
                                     'val_scores': val_scores,
                                     'config': config,                              # model + training + dataset settings
                                     'query_encoder': query_encoder.state_dict(),
