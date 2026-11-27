@@ -31,7 +31,7 @@ class DPR(Retriever):
             self.query_encoder.load_state_dict(ckpt['query_encoder']) 
             self.document_encoder.load_state_dict(ckpt['document_encoder'])
 
-    def CalculateScores(self, queries,batch_size=256):
+    def CalculateScores(self, queries,batch_size=256, normalise=True):
         '''
         Input is list[str] -> a list of queries
          
@@ -67,6 +67,12 @@ class DPR(Retriever):
 
         q_enc_result = torch.cat(q_enc_partial_results)  
         doc_enc_result = torch.cat(doc_enc_partial_results) 
+
+        # Be default, enable cosine similarity (normalisation added)
+        # With cosine similarity we take into consideration the angle bewteen the vectors, rather than their magnitude
+        if normalise:
+            q_enc_result   = torch.nn.functional.normalize(q_enc_result, dim=-1)
+            doc_enc_result = torch.nn.functional.normalize(doc_enc_result, dim=-1)
 
         result = q_enc_result @ doc_enc_result.T 
 

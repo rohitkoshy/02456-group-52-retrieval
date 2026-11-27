@@ -92,7 +92,7 @@ class Trainer:
                 output_queries = query_encoder.forward(batch_queries)
                 output_documents = document_encoder.forward(batch_documents)
 
-                loss,correct_results_per_batch = loss_fn.forward(output_queries, output_documents)
+                loss,correct_results_per_batch = loss_fn.forward(output_queries, output_documents, normalise=True, temperature=0.05)
                 correct_results += correct_results_per_batch
 
                 loss.backward()
@@ -124,7 +124,7 @@ class Trainer:
                     
                     voutput_queries = query_encoder.forward(vbatch_queries)
                     voutput_documents = document_encoder.forward(vbatch_documents)
-                    vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents)
+                    vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents, normalise=True, temperature=0.05)
                     correct_vresults += correct_vresults_per_batch
                     running_vloss += vloss.item()
 
