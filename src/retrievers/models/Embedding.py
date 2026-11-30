@@ -12,7 +12,7 @@ class TokenEmbedding(nn.Module):
         #The above doesn't work with array indexing
 
         # 0.02 is the standard from Bert - as initializer range
-        self.W_e = nn.Parameter(torch.randn(vocab_size, emb_dim) * 0.02)
+        self.W_e = nn.Parameter(torch.randn(vocab_size, emb_dim))
 
         self.vocab_size = vocab_size
         self.padding_idx = padding_idx
