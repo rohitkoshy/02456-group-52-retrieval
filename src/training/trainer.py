@@ -23,7 +23,7 @@ class Trainer:
     def train(self, query_encoder, document_encoder, training_set, validation_set, epochs,
               batch_size=4, num_workers=2, save_path='outputs/dpr/', version=None,
               best_vloss=1000000., device='cpu', lr=0.01,
-              cfg=None, dpr=None, validation_queries=None, best_RecallK=-1.0):
+              cfg=None, dpr=None, validation_queries=None, best_RecallK=-1.0, training_queries=None):
 
         #The basic idea (one epoch run):
         #1) Get Data
@@ -111,6 +111,12 @@ class Trainer:
             query_encoder.eval()
             document_encoder.eval()
 
+            train_scores = None
+            if training_accuracy is not None and cfg is not None and training_queries is not None:
+                dpr_train_relevancies  = retrieveQueryAndGetRelevancies(dpr, training_queries,  k=cfg.top_k)
+                train_scores  = Evaluate(dpr_train_relevancies,  training_queries)
+                print(f'Train scores: {train_scores}')
+
             # Validation
             running_vloss = 0.0
             correct_vresults = 0
@@ -134,7 +140,7 @@ class Trainer:
             # Asses best model based on RecallK maybe instead
             config = OmegaConf.to_container(cfg, resolve=True) if cfg is not None else None
             val_scores = None
-            if validation_accuracy is not None and cfg is not None:
+            if validation_accuracy is not None and cfg is not None and validation_queries is not None:
                 dpr_val_relevancies  = retrieveQueryAndGetRelevancies(dpr, validation_queries,  k=cfg.top_k)
                 val_scores  = Evaluate(dpr_val_relevancies,  validation_queries)
                 print(f'Val scores: {val_scores}')
@@ -153,9 +159,10 @@ class Trainer:
                                     'epoch': epoch,
                                     'val_loss': avg_vloss,
                                     'val_accuracy': validation_accuracy,
+                                    'val_scores': val_scores,
                                     'train_loss': avg_loss,
                                     'train_accuracy': training_accuracy,
-                                    'val_scores': val_scores,
+                                    'train_scores': train_scores,
                                     'config': config,                              # model + training + dataset settings
                                     'query_encoder': query_encoder.state_dict(),
                                     'document_encoder': document_encoder.state_dict(),

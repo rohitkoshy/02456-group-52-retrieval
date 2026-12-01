@@ -130,12 +130,15 @@ def main(cfg):
             # extracted_queries_from_test_queries_objects = [query.text for query in test_queries]
             # print(dpr.CalculateScores(extracted_queries_from_test_queries_objects))
 
+            dpr_train_relevancies = retrieveQueryAndGetRelevancies(dpr, train_queries, k=cfg.top_k)
             dpr_val_relevancies  = retrieveQueryAndGetRelevancies(dpr, val_queries,  k=cfg.top_k)
             dpr_test_relevancies = retrieveQueryAndGetRelevancies(dpr, test_queries, k=cfg.top_k)
 
+            train_scores = Evaluate(dpr_train_relevancies,  train_queries)
             val_scores  = Evaluate(dpr_val_relevancies,  val_queries)
             test_scores = Evaluate(dpr_test_relevancies, test_queries)
 
+            print(f'Train results: {train_scores}')
             print(f'Val results: {val_scores}')
             print(f'Test results: {test_scores}')
         case _:

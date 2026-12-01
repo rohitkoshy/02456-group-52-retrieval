@@ -1,11 +1,11 @@
-pooling_type: 'mean' # mean | cls | max
-emb_dim: 128
+pooling_type: 'cls' # mean | cls | max
+emb_dim: 256
 # hidden_dim: 32    ????
 n_heads: 4
 n_layers: 6
-feed_forward_dim: 768
+feed_forward_dim: 1024
 dropout: 0.2
-comment: "God rid of 0.02 multiplier in embedding, added temperature. By adding normalisation to loss function (improtant for calculation of gradients) and to the calculation fo scores, we measure cosine similarity rather than raw dot product now."
+comment: "Increased model dimensions and applied cls"
 
 # Whether to load weights or not
 checkpoint_path: null
@@ -13,4 +13,4 @@ checkpoint_path: null
 #Tokenizer
 tokenizer: google-bert/bert-base-uncased
 
-max_seq_len: 256
+max_seq_len: 300
