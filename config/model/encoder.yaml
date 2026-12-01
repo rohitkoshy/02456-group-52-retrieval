@@ -8,7 +8,7 @@ dropout: 0.2
 comment: ""
 
 # Whether to load weights or not
-checkpoint_path: outputs/dpr/hpc/hpc_best_model4.pt
+checkpoint_path: null
 
 #Tokenizer
 tokenizer: google-bert/bert-base-uncased

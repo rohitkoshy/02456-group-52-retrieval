@@ -23,6 +23,10 @@ def save_encoded_documents(dpr, checkpoint_path, save_dir='outputs/dpr/encoded_d
     os.makedirs(save_dir, exist_ok=True)
     name = os.path.splitext(os.path.basename(checkpoint_path))[0]   # extracting_model_name
     file = os.path.join(save_dir, f'encoded_documents_{name}.pt')
-    torch.save({'encoded_documents': encoded_documents, 'document_ids': ids, 'checkpoint': checkpoint_path}, file)
+    torch.save({'encoded_documents': encoded_documents, 
+                'document_ids': ids, 
+                'dataset': dpr.cfg.dataset.name ,
+                'checkpoint': checkpoint_path
+                }, file)
     print(f'Saved {len(ids)} document embeddings to {file}')
     return file

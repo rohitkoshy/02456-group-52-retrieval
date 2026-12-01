@@ -18,36 +18,37 @@ def main(cfg):
     ### Load a dataset
     corpus = Corpus(dataset_name=cfg.dataset.name, base_dir=f'{cfg.base_path}/retrieval_data')
 
-    ### Prepare queries
-    squad_split = 0.8 # 80-20 split on train to get test from it
+    if cfg.retriever.method != 'dpr-save-encoded-documents':
+        ### Prepare queries
+        squad_split = 0.8 # 80-20 split on train to get test from it
 
-    if(corpus.test):
-        test_rows = corpus.test
-        train_rows = corpus.train
-    else:
-        test_start = int(corpus.train.num_rows * squad_split)
-        test_rows = corpus.train.select(range(test_start, corpus.train.num_rows))
-        train_rows = corpus.train.select(range(0, test_start))
+        if(corpus.test):
+            test_rows = corpus.test
+            train_rows = corpus.train
+        else:
+            test_start = int(corpus.train.num_rows * squad_split)
+            test_rows = corpus.train.select(range(test_start, corpus.train.num_rows))
+            train_rows = corpus.train.select(range(0, test_start))
 
 
-    train_queries = [Query(train_rows['question'][idx],
-                        id=train_rows['query_id'][idx],
-                        relevant_document_ids=corpus.relevant_ids[train_rows['query_id'][idx]]
+        train_queries = [Query(train_rows['question'][idx],
+                            id=train_rows['query_id'][idx],
+                            relevant_document_ids=corpus.relevant_ids[train_rows['query_id'][idx]]
+                            )
+                        for idx in range(train_rows.num_rows)
+                    ]
+        test_queries =  [Query(test_rows['question'][idx],
+                            id=test_rows['query_id'][idx],
+                            relevant_document_ids=corpus.relevant_ids[test_rows['query_id'][idx]]
+                            )
+                        for idx in range(test_rows.num_rows)
+                    ]
+        val_queries =   [Query(corpus.val['question'][idx],
+                        id=corpus.val['query_id'][idx],
+                        relevant_document_ids=corpus.relevant_ids[corpus.val['query_id'][idx]]
                         )
-                    for idx in range(train_rows.num_rows)
-                ]
-    test_queries =  [Query(test_rows['question'][idx],
-                        id=test_rows['query_id'][idx],
-                        relevant_document_ids=corpus.relevant_ids[test_rows['query_id'][idx]]
-                        )
-                    for idx in range(test_rows.num_rows)
-                ]
-    val_queries =   [Query(corpus.val['question'][idx],
-                    id=corpus.val['query_id'][idx],
-                    relevant_document_ids=corpus.relevant_ids[corpus.val['query_id'][idx]]
-                    )
-                    for idx in range(corpus.val.num_rows)
-                ]
+                        for idx in range(corpus.val.num_rows)
+                    ]
 
     match cfg.retriever.method:
         case 'tf_idf':
