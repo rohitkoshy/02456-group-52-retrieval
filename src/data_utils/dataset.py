@@ -14,3 +14,17 @@ class DocumentDataset:
         
     def GetDocuments(self) -> list[Document]:
         return self.documents
+
+    def AddDocuments(self, documents):
+        new_documents = DocumentDataset(documents).GetDocuments()
+        existing_ids = {document.GetId() for document in self.documents}
+
+        # In case the dataset has repeated docs
+        unseen_documents = [
+            document
+            for document in new_documents
+            if document.GetId() not in existing_ids
+        ]
+
+        self.documents.extend(unseen_documents)
+        return unseen_documents
