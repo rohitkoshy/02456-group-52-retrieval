@@ -183,5 +183,5 @@ class Trainer:
                 }, checkpoint_file)
                 print(f'Saved new best model to {checkpoint_file}')
 
-        return f"outputs/dpr/best_model{version}.pt"
+        return os.path.join(save_path, f'best_model{version}.pt')
             
