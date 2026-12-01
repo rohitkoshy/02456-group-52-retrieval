@@ -10,6 +10,7 @@ from src.retrievers.dpr import DPR
 from src.training.trainer import Trainer
 from transformers import AutoTokenizer
 from src.training.QueryDocDataset import QueryDocDataset
+from src.saving_encoded_documents.save_encoded_documents import save_encoded_documents
 from omegaconf import OmegaConf
 
 @hydra.main(config_path='config', config_name='fiqa_experiment.yaml', version_base=None)
@@ -106,12 +107,14 @@ def main(cfg):
                 last_checkpoint = trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
                         epochs=t.epochs, batch_size=t.batch_size, num_workers=t.num_workers,
                         save_path=t.save_dir, version=t.version, device=cfg.device, lr=t.lr,
-                        cfg=cfg, dpr=dpr, validation_queries=val_queries)
+                        cfg=cfg, dpr=dpr, validation_queries=val_queries, training_queries=train_queries)
 
                 # After training, load weights from last checkpoint into DPR class
                 ckpt = torch.load(last_checkpoint, map_location=cfg.device)
                 dpr.query_encoder.load_state_dict(ckpt['query_encoder'])
                 dpr.document_encoder.load_state_dict(ckpt['document_encoder'])
+
+                save_encoded_documents(dpr, last_checkpoint)
             else:
                 print("Remember to specify the weigths to use in checkpoint, when running without training")
 
@@ -130,6 +133,12 @@ def main(cfg):
             print(f'Train results: {train_scores}')
             print(f'Val results: {val_scores}')
             print(f'Test results: {test_scores}')
+        case 'dpr-save-encoded-documents':
+            if not cfg.model.get('checkpoint_path'):
+                raise ValueError("Set model.checkpoint_path to the encoder weights to use")
+            # DPR loads checkpoint weights itself
+            dpr = DPR(cfg, documents=corpus.all_documents)   
+            save_encoded_documents(dpr, cfg.model.checkpoint_path)
         case _:
             print("No method was set!")
     
