@@ -1,4 +1,5 @@
 import torch
+from omegaconf import OmegaConf
 from transformers import AutoTokenizer
 from src.retrievers.models.encoder import TransformerEncoder
 from src.retrievers.base_retriever import Retriever
@@ -14,7 +15,26 @@ class DPR(Retriever):
     
     def __load_models(self):
         # n_heads, n_layers, emb_in, hidden_dim, feed_forward_dim
-        model_params = self.cfg.model      # Getting the parameters
+        model_params = self.cfg.model       # Getting the parameters
+        ckpt = None
+        checkpoint_path = self.cfg.model.get('checkpoint_path')
+
+        # Load weight dimensions and config from the checkpoint file, if it exists 
+        if checkpoint_path:
+            ckpt = torch.load(checkpoint_path, map_location=self.device)
+            saved_config = ckpt.get('config')
+            if saved_config is not None and 'model' in saved_config:
+                model_params = OmegaConf.create(saved_config['model'])
+                self.max_seq_len = model_params.max_seq_len
+                if model_params.tokenizer != self.cfg.model.tokenizer:
+                    self.tokenizer = AutoTokenizer.from_pretrained(model_params.tokenizer)
+                print(f'Using architecture stored in {checkpoint_path}: '
+                      f'emb_dim={model_params.emb_dim}, ff={model_params.feed_forward_dim}, '
+                      f'pooling={model_params.pooling_type}, max_seq_len={model_params.max_seq_len}')
+            else:
+                print(f'{checkpoint_path} has no saved config, using config/model settings')
+        
+
 
         self.query_encoder = TransformerEncoder(vocab_size=self.tokenizer.vocab_size, max_seq_len=model_params.max_seq_len,
                                   n_layers=model_params.n_layers, n_heads=model_params.n_heads, emb_dim=model_params.emb_dim,
@@ -25,9 +45,8 @@ class DPR(Retriever):
                                   feed_forward_dim=model_params.feed_forward_dim, pooling_type=model_params.pooling_type, 
                                   dropout=model_params.dropout, padding_idx=self.tokenizer.pad_token_id).to(self.device)
 
-        # If the checkpoint is set, load the desired weights
-        if self.cfg.model.get('checkpoint_path'):
-            ckpt = torch.load(self.cfg.model.checkpoint_path, map_location=self.device)
+        # For saving the weights 
+        if ckpt is not None:
             self.query_encoder.load_state_dict(ckpt['query_encoder']) 
             self.document_encoder.load_state_dict(ckpt['document_encoder'])
 
