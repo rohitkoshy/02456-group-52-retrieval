@@ -1,6 +1,6 @@
 defaults:
   - _self_  # Hydra magic
-  - dataset: squad
+  - dataset: fiqa
   - retriever: dpr    #tf_idf
   - model: encoder
   - training: dpr

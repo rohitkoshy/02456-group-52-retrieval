@@ -50,7 +50,7 @@ class DPR(Retriever):
             self.query_encoder.load_state_dict(ckpt['query_encoder']) 
             self.document_encoder.load_state_dict(ckpt['document_encoder'])
 
-    def CalculateScores(self, queries,batch_size=256, normalise=True):
+    def CalculateScores(self, queries,batch_size=256, normalise=True, n_chunks = 10):
         '''
         Input is list[str] -> a list of queries
          
@@ -93,9 +93,22 @@ class DPR(Retriever):
             q_enc_result   = torch.nn.functional.normalize(q_enc_result, dim=-1)
             doc_enc_result = torch.nn.functional.normalize(doc_enc_result, dim=-1)
 
-        result = q_enc_result @ doc_enc_result.T 
+        # This is by default, but in case dataset is too large, it is split into chunks
+        # result = q_enc_result @ doc_enc_result.T 
 
-        result = result.cpu().numpy() # Specifically for Lookup to work
+        result = torch.empty(q_enc_result.size(0), doc_enc_result.size(0))
+
+        q_start = 0
+        for q_chunk in torch.chunk(q_enc_result, n_chunks):
+            d_start = 0
+            for d_chunk in torch.chunk(doc_enc_result, n_chunks):
+                q_end = q_start + q_chunk.size(0)
+                d_end = d_start + d_chunk.size(0)
+                result[q_start:q_end, d_start:d_end] = (q_chunk @ d_chunk.T).cpu()
+                d_start = d_end
+            q_start += q_chunk.size(0)
+
+        result = result.numpy() # Specifically for Lookup to work
 
         return result
 

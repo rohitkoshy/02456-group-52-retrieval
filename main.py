@@ -134,6 +134,7 @@ def main(cfg):
             print(f'Train results: {train_scores}')
             print(f'Val results: {val_scores}')
             print(f'Test results: {test_scores}')
+            print(f'Used dataset: {cfg.dataset.name}')
         case 'dpr-save-encoded-documents':
             if not cfg.model.get('checkpoint_path'):
                 raise ValueError("Set model.checkpoint_path to the encoder weights to use")
