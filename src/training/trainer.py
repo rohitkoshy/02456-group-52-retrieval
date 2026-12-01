@@ -3,6 +3,10 @@ import torch
 import torch.nn as nn
 from src.training.loss import DPRLoss
 import re
+from src.retrievers.utils import retrieveQueryAndGetRelevancies
+from src.evaluation.metrics import Evaluate
+from omegaconf import OmegaConf
+
 
 def next_model_version(save_path, prefix='best_model'):
     """Return 1 + the highest N among save_path/{prefix}N.pt, or 1 if none exist."""
@@ -16,7 +20,10 @@ class Trainer:
     def __init__(self):
         self.criterion = DPRLoss()
 
-    def train(self, query_encoder: nn.Module, document_encoder: nn.Module, training_set, validation_set, epochs, batch_size=4, num_workers=2, save_path='outputs/dpr/', version=None, best_vloss = 1000000., device='cpu', lr=0.01, config=None):
+    def train(self, query_encoder, document_encoder, training_set, validation_set, epochs,
+              batch_size=4, num_workers=2, save_path='outputs/dpr/', version=None,
+              best_vloss=1000000., device='cpu', lr=0.01,
+              cfg=None, dpr=None, validation_queries=None, best_RecallK=-1.0, training_queries=None):
 
         #The basic idea (one epoch run):
         #1) Get Data
@@ -49,7 +56,6 @@ class Trainer:
         #Definign the version number:
         if version is None:
             version = next_model_version(save_path)
-
 
         # We shuffle the data for training, but not valdiation.
         # If we didn't do it for training, it would break the optimiser and favour the way data is structured
@@ -86,7 +92,7 @@ class Trainer:
                 output_queries = query_encoder.forward(batch_queries)
                 output_documents = document_encoder.forward(batch_documents)
 
-                loss,correct_results_per_batch = loss_fn.forward(output_queries, output_documents)
+                loss,correct_results_per_batch = loss_fn.forward(output_queries, output_documents, normalise=True, temperature=0.05)
                 correct_results += correct_results_per_batch
 
                 loss.backward()
@@ -105,6 +111,12 @@ class Trainer:
             query_encoder.eval()
             document_encoder.eval()
 
+            train_scores = None
+            if training_accuracy is not None and cfg is not None and training_queries is not None:
+                dpr_train_relevancies  = retrieveQueryAndGetRelevancies(dpr, training_queries,  k=cfg.top_k)
+                train_scores  = Evaluate(dpr_train_relevancies,  training_queries)
+                print(f'Train scores: {train_scores}')
+
             # Validation
             running_vloss = 0.0
             correct_vresults = 0
@@ -118,19 +130,46 @@ class Trainer:
                     
                     voutput_queries = query_encoder.forward(vbatch_queries)
                     voutput_documents = document_encoder.forward(vbatch_documents)
-                    vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents)
+                    vloss, correct_vresults_per_batch = loss_fn.forward(voutput_queries, voutput_documents, normalise=True, temperature=0.05)
                     correct_vresults += correct_vresults_per_batch
                     running_vloss += vloss.item()
 
             avg_vloss = running_vloss / len(validation_loader)
             validation_accuracy = correct_vresults/len(validation_set)
+
+            # Asses best model based on RecallK maybe instead
+            config = OmegaConf.to_container(cfg, resolve=True) if cfg is not None else None
+            val_scores = None
+            if validation_accuracy is not None and cfg is not None and validation_queries is not None:
+                dpr_val_relevancies  = retrieveQueryAndGetRelevancies(dpr, validation_queries,  k=cfg.top_k)
+                val_scores  = Evaluate(dpr_val_relevancies,  validation_queries)
+                print(f'Val scores: {val_scores}')
+
             
 
             print(f'LOSS train: {avg_loss} valid: {avg_vloss}')
             print(f'Accuracy train: {training_accuracy} valid: {validation_accuracy}')
 
             #Update the best validation loss and save current weights 
-            if avg_vloss < best_vloss:
+            if val_scores is not None:
+                if val_scores['recall'] > best_RecallK:
+                    best_RecallK = val_scores['recall']
+                    checkpoint_file = os.path.join(save_path, f'best_model{version}.pt')
+                    torch.save({
+                                    'epoch': epoch,
+                                    'val_loss': avg_vloss,
+                                    'val_accuracy': validation_accuracy,
+                                    'val_scores': val_scores,
+                                    'train_loss': avg_loss,
+                                    'train_accuracy': training_accuracy,
+                                    'train_scores': train_scores,
+                                    'config': config,                              # model + training + dataset settings
+                                    'query_encoder': query_encoder.state_dict(),
+                                    'document_encoder': document_encoder.state_dict(),
+                                    'optimizer': optimizer.state_dict(),
+                    }, checkpoint_file)
+                    print(f'Saved new best model to {checkpoint_file}')
+            elif avg_vloss < best_vloss:
                 best_vloss = avg_vloss
                 checkpoint_file = os.path.join(save_path, f'best_model{version}.pt')
                 torch.save({
@@ -143,4 +182,6 @@ class Trainer:
                 'optimizer': optimizer.state_dict(),
                 }, checkpoint_file)
                 print(f'Saved new best model to {checkpoint_file}')
+
+        return f"outputs/dpr/best_model{version}.pt"
             

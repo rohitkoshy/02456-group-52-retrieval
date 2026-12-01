@@ -3,6 +3,7 @@ import shutil
 import json
 from datasets import Dataset, DatasetDict, load_from_disk
 from src.data_utils.download_retrieval_datasets import get_fiqa_dataset, get_squad_dataset
+import gc
 
 class Corpus:
     def __init__(self, dataset_name: str, base_dir: str):
@@ -15,11 +16,16 @@ class Corpus:
             self.__rename_columns()
             self.relevant_ids = self.__assign_ids()
             os.makedirs(f'{base_dir}/{self.dataset_name}', exist_ok=True)
+
             DatasetDict(self.ds).save_to_disk(f'{base_dir}/{self.dataset_name}')
             with open(f'{base_dir}/{self.dataset_name}/relevant_ids.json', 'w') as f:
                 json.dump(self.relevant_ids, f)
             print(f'Saved {self.dataset_name} dataset to path {base_dir}/{self.dataset_name}.')
-            shutil.rmtree(f'{base_dir}/raw')
+
+            # points self.ds at the saved copy so nothing holds files in raw/ open
+            self.ds = load_from_disk(f'{base_dir}/{self.dataset_name}')
+            gc.collect()
+            shutil.rmtree(f'{base_dir}/raw', ignore_errors=True)
         else:
             self.ds = load_from_disk(f'{base_dir}/{self.dataset_name}')
             with open(f'{base_dir}/{self.dataset_name}/relevant_ids.json', 'r') as f:
