@@ -15,14 +15,31 @@ from omegaconf import OmegaConf
 def main(cfg):
     ### Load a dataset
     corpus = Corpus(dataset_name=cfg.dataset.name, base_dir=f'{cfg.base_path}/retrieval_data')
-    ### Prepare queries
-    train_queries = [Query(corpus.train['question'][idx], 
-                           id=corpus.train['query_id'][idx], 
-                           relevant_document_ids=corpus.relevant_ids[corpus.train['query_id'][idx]]
-                           ) 
-                        for idx in range(corpus.train.num_rows)
-                    ]
 
+    ### Prepare queries
+    squad_split = 0.8 # 80-20 split on train to get test from it
+
+    if(corpus.test):
+        test_rows = corpus.test
+        train_rows = corpus.train
+    else:
+        test_start = int(corpus.train.num_rows * squad_split)
+        test_rows = corpus.train.select(range(test_start, corpus.train.num_rows))
+        train_rows = corpus.train.select(range(0, test_start))
+
+
+    train_queries = [Query(train_rows['question'][idx],
+                        id=train_rows['query_id'][idx],
+                        relevant_document_ids=corpus.relevant_ids[train_rows['query_id'][idx]]
+                        )
+                    for idx in range(train_rows.num_rows)
+                ]
+    test_queries =  [Query(test_rows['question'][idx],
+                        id=test_rows['query_id'][idx],
+                        relevant_document_ids=corpus.relevant_ids[test_rows['query_id'][idx]]
+                        )
+                    for idx in range(test_rows.num_rows)
+                ]
     val_queries =   [Query(corpus.val['question'][idx],
                     id=corpus.val['query_id'][idx],
                     relevant_document_ids=corpus.relevant_ids[corpus.val['query_id'][idx]]
@@ -30,39 +47,13 @@ def main(cfg):
                     for idx in range(corpus.val.num_rows)
                 ]
 
-    if(corpus.test):
-        train_queries = [Query(corpus.train['question'][idx],
-                           id=corpus.train['query_id'][idx],
-                           relevant_document_ids=corpus.relevant_ids[corpus.train['query_id'][idx]]
-                           )
-                        for idx in range(corpus.train.num_rows)
-                    ]
-        test_queries =  [Query(corpus.test['question'][idx],
-                            id=corpus.test['query_id'][idx],
-                            relevant_document_ids=corpus.relevant_ids[corpus.test['query_id'][idx]]
-                            )
-                        for idx in range(corpus.test.num_rows)
-                    ]
-    else:
-        squad_split = 0.8 # 80-20 split on train to get test from it
-        train_queries = [Query(corpus.train['question'][idx],
-                           id=corpus.train['query_id'][idx],
-                           relevant_document_ids=corpus.relevant_ids[corpus.train['query_id'][idx]]
-                           )
-                        for idx in range(int(corpus.train.num_rows * squad_split))
-                    ]
-        test_queries =  [Query(corpus.train['question'][idx],
-                            id=corpus.train['query_id'][idx],
-                            relevant_document_ids=corpus.relevant_ids[corpus.train['query_id'][idx]]
-                            )
-                        for idx in range(int(corpus.train.num_rows * squad_split), corpus.train.num_rows)
-                    ]
-
     match cfg.retriever.method:
         case 'tf_idf':
 
             ### Initialize TF-IDF class
-            tf_idf = TFIDF(documents=corpus.all_documents)
+            tf_idf = TFIDF(documents=train_rows)
+            tf_idf.EncodeAndAppendUnseenDocumentVectors(corpus.val)
+            tf_idf.EncodeAndAppendUnseenDocumentVectors(test_rows)
 
             ### Retrieve top-k relevant queries
             tfidf_train_relevancies = retrieveQueryAndGetRelevancies(tf_idf, train_queries, k=cfg.top_k)
@@ -80,7 +71,9 @@ def main(cfg):
 
         case 'bm25':
             ### Initialize BM25 class
-            bm25 = BM25(documents=corpus.all_documents)
+            bm25 = BM25(documents=train_rows)
+            bm25.EncodeAndAppendUnseenDocumentVectors(corpus.val)
+            bm25.EncodeAndAppendUnseenDocumentVectors(test_rows)
 
             ### Retrieve top-k relevant queries
             bm25_train_relevancies = retrieveQueryAndGetRelevancies(bm25, train_queries, k=cfg.top_k)
@@ -103,7 +96,7 @@ def main(cfg):
             t = cfg.training
             
             tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
-            train_set = QueryDocDataset(corpus.train, tokenizer, cfg.model.max_seq_len)
+            train_set = QueryDocDataset(train_rows, tokenizer, cfg.model.max_seq_len)
             val_set = QueryDocDataset(corpus.val,   tokenizer, cfg.model.max_seq_len)
             
             trainer.train(dpr.query_encoder, dpr.document_encoder, train_set, val_set,
