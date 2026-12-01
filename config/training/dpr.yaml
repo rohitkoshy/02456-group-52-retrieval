@@ -1,4 +1,4 @@
-run_training: False
+run_training: True
 epochs: 30
 batch_size: 64
 lr: 5e-5
