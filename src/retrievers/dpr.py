@@ -11,6 +11,7 @@ class DPR(Retriever):
         self.device = torch.device(cfg.device)
         self.tokenizer = AutoTokenizer.from_pretrained(cfg.model.tokenizer)
         self.max_seq_len = cfg.model.max_seq_len
+        self.cached_doc_embeddings = None
         self.__load_models()
     
     def __load_models(self):
@@ -50,6 +51,13 @@ class DPR(Retriever):
             self.query_encoder.load_state_dict(ckpt['query_encoder']) 
             self.document_encoder.load_state_dict(ckpt['document_encoder'])
 
+    def LoadEncodedDocuments(self, path):
+        file = torch.load(path, map_location=self.device)
+        # This step and the next is done in case the order of docs in file and index differ
+        doc_id_to_row = {doc_id: i for i, doc_id in enumerate(file['document_ids'])}
+        rows_in_index_order = [doc_id_to_row[d.GetId()] for d in self.index.GetDocuments()]
+        self.cached_doc_embeddings = file['encoded_documents'][rows_in_index_order]
+
     def CalculateScores(self, queries,batch_size=256, normalise=True, n_chunks = 10):
         '''
         Input is list[str] -> a list of queries
@@ -61,31 +69,37 @@ class DPR(Retriever):
         '''
 
         tokenids_q = self.tokenizer(queries, padding='max_length', truncation=True,
-                        max_length=self.max_seq_len, return_tensors='pt')['input_ids'].to(self.device)
-
-        all_documnets_str = [doc.GetText() for doc in self.index.GetDocuments()]
-
-        tokenids_docs = self.tokenizer(all_documnets_str, padding='max_length', truncation=True,
-                        max_length=self.max_seq_len, return_tensors='pt')['input_ids'].to(self.device)
+            max_length=self.max_seq_len, return_tensors='pt')['input_ids'].to(self.device)
 
         # GPU will likely not handle ALL documents and queries in parallel.. we need to put them in batches
-
-        doc_enc_partial_results = []
         q_enc_partial_results = []
 
         # We additionally remove gradient tracking and dropout
         self.query_encoder.eval()
-        self.document_encoder.eval()
 
         with torch.no_grad():
             for i in range(0, len(tokenids_q), batch_size):
                 q_enc_partial_results.append(self.query_encoder.forward(tokenids_q[i:i+batch_size]))
 
-            for i in range(0, len(tokenids_docs), batch_size):
-                doc_enc_partial_results.append(self.document_encoder.forward(tokenids_docs[i:i+batch_size]))
-
         q_enc_result = torch.cat(q_enc_partial_results)  
-        doc_enc_result = torch.cat(doc_enc_partial_results) 
+
+        if self.cached_doc_embeddings is not None:
+            doc_enc_result = self.cached_doc_embeddings
+        else:
+            all_documents_str = [doc.GetText() for doc in self.index.GetDocuments()]
+            
+            tokenids_docs = self.tokenizer(all_documents_str, padding='max_length', truncation=True,
+                max_length=self.max_seq_len, return_tensors='pt')['input_ids'].to(self.device)
+            
+            doc_enc_partial_results = []
+            
+            self.document_encoder.eval()
+
+            with torch.no_grad():
+                for i in range(0, len(tokenids_docs), batch_size):
+                    doc_enc_partial_results.append(self.document_encoder.forward(tokenids_docs[i:i+batch_size]))
+            
+            doc_enc_result = torch.cat(doc_enc_partial_results) 
 
         # Be default, enable cosine similarity (normalisation added)
         # With cosine similarity we take into consideration the angle bewteen the vectors, rather than their magnitude

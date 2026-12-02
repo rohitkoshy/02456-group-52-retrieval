@@ -11,7 +11,6 @@ from src.training.trainer import Trainer
 from transformers import AutoTokenizer
 from src.training.QueryDocDataset import QueryDocDataset
 from src.saving_encoded_documents.save_encoded_documents import save_encoded_documents
-from omegaconf import OmegaConf
 
 @hydra.main(config_path='config', config_name='fiqa_experiment.yaml', version_base=None)
 def main(cfg):
@@ -115,13 +114,18 @@ def main(cfg):
                 dpr.query_encoder.load_state_dict(ckpt['query_encoder'])
                 dpr.document_encoder.load_state_dict(ckpt['document_encoder'])
 
-                save_encoded_documents(dpr, last_checkpoint)
+                encoded_documents_path = save_encoded_documents(dpr, last_checkpoint) # This file simulates a vector db
             else:
-                print("Remember to specify the weigths to use in checkpoint, when running without training")
+                checkpoint_path = cfg.model.get('checkpoint_path')
+                encoded_documents_path = cfg.model.get('encoded_documents_path')
 
-            # For testing
-            # extracted_queries_from_test_queries_objects = [query.text for query in test_queries]
-            # print(dpr.CalculateScores(extracted_queries_from_test_queries_objects))
+                if not checkpoint_path:
+                    print("Remember to specify the weights to use in checkpoint, when running without training")
+                elif not encoded_documents_path:
+                    encoded_documents_path = save_encoded_documents(dpr, checkpoint_path)
+
+            if encoded_documents_path:
+                dpr.LoadEncodedDocuments(encoded_documents_path)
 
             dpr_train_relevancies = retrieveQueryAndGetRelevancies(dpr, train_queries, k=cfg.top_k)
             dpr_val_relevancies  = retrieveQueryAndGetRelevancies(dpr, val_queries,  k=cfg.top_k)
