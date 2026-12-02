@@ -1,6 +1,5 @@
 pooling_type: 'mean' # mean | cls | max
 emb_dim: 256
-# hidden_dim: 32    ????
 n_heads: 4
 n_layers: 6
 feed_forward_dim: 1024
