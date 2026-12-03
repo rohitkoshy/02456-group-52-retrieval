@@ -11,6 +11,7 @@ class MultiHeadedAttention(nn.Module):
         self.n_heads = n_heads
         self.emb_dim = emb_dim
         self.head_query_dimension = emb_dim // n_heads
+        self.store_attn = False # Used for the attention map visualization
 
         #we need to store weight matrices 
         #Weights need to be stored as nn.Lienar - already has weights, also already tracks them for backpropagation
@@ -42,6 +43,8 @@ class MultiHeadedAttention(nn.Module):
             if mask is not None:
                 matrix_mult = mask + matrix_mult
             result = softmax_class(matrix_mult)
+            if self.store_attn:
+                self.last_attn = result.detach().cpu()   # (B, H, N, N)
             # In case dropout is initiated
             result = self.dropout(result)
 
