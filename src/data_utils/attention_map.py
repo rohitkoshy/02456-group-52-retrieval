@@ -43,13 +43,12 @@ def main(cfg):
         num_layers = len(attention_per_layer)
         num_heads = attention_per_layer[0].shape[0]
         num_tokens = len(tokens)
-        subplot_size = 2.5
 
-        figure, subplot_grid = plt.subplots(num_layers, num_heads,figsize=(subplot_size * num_heads, subplot_size * num_layers),squeeze=False)
+        figure, subplot_grid = plt.subplots(num_layers, num_heads,figsize=(8, 12),squeeze=False)
 
         for layer_index in range(num_layers):
             for head_index in range(num_heads):
-                heatmap = attention_per_layer[layer_index][head_index]  # (num_tokens, num_tokens)
+                heatmap = attention_per_layer[layer_index][head_index]
                 subplot = subplot_grid[layer_index, head_index]
 
                 subplot.imshow(heatmap, cmap='viridis', vmin=0, vmax=1)
@@ -70,7 +69,6 @@ def main(cfg):
     random.seed(2)
     for n, index in enumerate(random.sample(range(validation.num_rows), 3)):
         query = validation[index]['question']
-        print(f'Query: {query}')
 
         runs = {
             f'ex{n}_query_trained':   (q_enc, query),
