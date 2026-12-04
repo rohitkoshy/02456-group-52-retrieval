@@ -7,7 +7,7 @@ dropout: 0.2
 comment: ""
 
 # Whether to load weights or encoded docs or not
-checkpoint_path: null
+checkpoint_path: outputs/dpr/best_model1_squad.pt
 encoded_documents_path: null
 
 #Tokenizer
